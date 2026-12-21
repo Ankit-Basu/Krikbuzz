@@ -5,7 +5,8 @@
  *
  *   node scripts/load-test.mjs --url https://your-app.onrender.com --clients 50 --seconds 30
  *
- * Latency = client receive time − ball.ts (server clock). Run it from a machine with a synced clock.
+ * Latency = client receive time − ball.ts, with the client clock corrected to the server's
+ * (offset estimated from /api/status serverTime, accurate to ± half the best round trip).
  */
 import WebSocket from 'ws';
 
@@ -36,7 +37,7 @@ function open(i, since) {
       const msg = JSON.parse(raw.toString());
       if (msg.type !== 'ball') return;
       c.seqs.push(msg.seq);
-      if (!msg.replay) c.latencies.push(Date.now() - Date.parse(msg.ts));
+      if (!msg.replay) c.latencies.push(Math.round(Date.now() + offset - Date.parse(msg.ts)));
     });
     ws.on('error', () => c.errors++);
   });
@@ -44,6 +45,26 @@ function open(i, since) {
 
 const health = await fetch(`${base}/api/health`).then((r) => r.json());
 console.log(`health: ${JSON.stringify(health)}  →  ${N} clients on ${wsBase}/ws?matchId=${matchId} for ${seconds}s`);
+
+// Clock offset (server − local), NTP-style: keep the sample with the shortest round trip.
+// Without it, a client clock a few hundred ms off makes latency meaningless (even negative).
+let offset = 0;
+let bestRtt = Infinity;
+for (let k = 0; k < 7; k++) {
+  const t0 = Date.now();
+  const st = await fetch(`${base}/api/status`).then((r) => r.json()).catch(() => null);
+  const t1 = Date.now();
+  if (typeof st?.serverTime !== 'number') break;
+  if (t1 - t0 < bestRtt) {
+    bestRtt = t1 - t0;
+    offset = st.serverTime - (t0 + t1) / 2;
+  }
+}
+console.log(
+  Number.isFinite(bestRtt)
+    ? `clock offset vs server: ${Math.round(offset)} ms (±${Math.round(bestRtt / 2)} ms, round trip ${bestRtt} ms)`
+    : 'clock offset: server has no serverTime, latency assumes synced clocks',
+);
 
 const t0 = Date.now();
 await Promise.all(Array.from({ length: N }, (_, i) => open(i, null)));

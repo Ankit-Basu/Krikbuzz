@@ -141,6 +141,7 @@ export function createApp(s: Services) {
       ws: s.hub?.stats ?? null,
       simulator: [...s.simulator.runners.values()].map((r) => ({ ...r.status(), leader: s.simulator.isLeader(r.matchId) })),
       uptimeSec: Math.round(process.uptime()),
+      serverTime: Date.now(), // lets the load test correct for client clock skew
     });
   });
 
