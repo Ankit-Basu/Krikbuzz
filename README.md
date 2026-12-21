@@ -1,0 +1,162 @@
+<div align="center">
+
+# 🏏 Krikbuzz Live
+
+**Every ball. Every fan.** A real-time cricket match centre with grounded AI.
+
+**Live:** _https://krikbuzz-live.onrender.com_ (filled in after deploy) · [Architecture](./ARCHITECTURE.md)
+
+</div>
+
+Krikbuzz Live streams an always-live simulated T20 match (`demo`, one ball every 2.5 s, looping forever) to every connected fan in well under a second. Fans predict the next over, chat with AI moderation, and ask the match questions answered only from stored data. It's one Node service (Express + raw WebSockets + Postgres, Redis for scale-out) serving a mobile-first React PWA animated with GSAP, Motion and ReactBits on shadcn/ui.
+
+<!-- Submission blurb (≤ 600 chars) -->
+> **What I built, in 3 lines.** Krikbuzz Live is a real-time cricket match centre: a simulator bowls a ball every 2.5 s, each ball is stored with a sequence number and fanned out over WebSockets (Redis pub/sub across instances) with gap-free replay on reconnect. Fans predict overs, chat (rate-limited, AI-moderated) and "Ask the match", where answers come only from stored data and every number is verified. Next: sharded chat rooms, a Redis leaderboard and real ball-by-ball feeds.
+
+---
+
+## Feature status
+
+| # | Requirement | Status | Where |
+|---|---|---|---|
+| M1 | Sign up / log in, roles `fan` & `admin` enforced on the server | ✅ | `server/src/services/auth.ts`, `requireAdmin` in `server/src/http/app.ts` |
+| M2 | Every delivery stored with `seq`; runs, wickets, overs (legal balls only), run rate correct to the ball | ✅ | `server/src/sim/engine.ts`, `shared/cricket.ts` |
+| M3 | WebSocket fan-out < 1 s; reconnect with `since` gets every missed ball, in order, before live ones | ✅ 50 clients: p99 **10 ms**, 0 missing / duplicate / out-of-order | `server/src/hub/hub.ts`, `scripts/load-test.mjs` |
+| M4 | Predict next over (0-5 / 6-10 / 11+), locked when the over starts, one per fan per over, 10 / 3 scoring, live leaderboard | ✅ | `server/src/services/predictions.ts` |
+| M5 | Realtime chat, 5 msgs / 10 s rate limit (429), AI moderation (422) | ✅ | `server/src/services/chat.ts`, `server/src/ai/moderation.ts` |
+| M6a | One line of AI commentary per ball, from that ball's data only, never blocking the feed | ✅ | `server/src/ai/commentary.ts` |
+| M6b | "Ask the match" grounded in stored data, never inventing numbers, refusing what it can't answer | ✅ | `server/src/ai/ask.ts`, `server/src/ai/guardrails.ts` |
+| M7 | Responsive mobile UI, loading / empty / error states, keyboard & screen-reader basics | ✅ | `web/src` (skeletons, error boundaries, `aria-live` ball announcer, focus rings, reduced motion) |
+| G1 | Scale the hub across 2 instances with Redis pub/sub | ✅ | `server/src/bus`, `docker-compose.yml` (2 apps + nginx) |
+| G2 | AI innings summary with 3 highlights when an innings ends | ✅ | `server/src/ai/summary.ts` |
+| Bonus | Push notifications for wickets (Web Push / VAPID) | ✅ | `server/src/services/push.ts`, `web/public/push-sw.js` |
+| Bonus | PWA that works offline for the scorecard | ✅ | `vite-plugin-pwa` + cached snapshot (`web/src/lib/offline.ts`) |
+| Bonus | Voice "Ask the match" (speech in, speech out) | ✅ | `web/src/components/match/AskPanel.tsx` |
+
+## Test logins
+
+| Role | Email | Password |
+|---|---|---|
+| Admin (can call `/simulate`) | `admin@krikbuzz.live` | local: `admin12345` · live: set via `ADMIN_PASSWORD` (shared with reviewers on submission) |
+| Fan | `fan@krikbuzz.live` | local: `fanpass123` · live: set via `DEMO_FAN_PASSWORD` |
+
+Or tap **Join → Quick guest pass** in the app for a one-tap fan account (handy in an incognito window).
+
+## Quick start
+
+Requires **Node 20+**. No database or Redis needed locally: the server falls back to embedded PGlite and an in-process bus.
+
+```bash
+npm ci                 # use ci, not install (see Troubleshooting)
+cp .env.example .env   # optional: add LLM_API_KEY (free at console.groq.com)
+npm run dev            # API + WS on :8787, web on :5173 (proxied)
+```
+
+Production-like run (one port, like the live deploy):
+
+```bash
+npm run build && npm start      # http://localhost:8787
+```
+
+With Docker: `docker compose up --build` starts **2 app instances + Redis + Postgres behind nginx** on http://localhost:8080 (the G1 setup).
+
+### Environment
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | – (PGlite) | Postgres connection string (Neon in production) |
+| `REDIS_URL` | – (in-process) | Enables cross-instance pub/sub, leader election, shared rate limits |
+| `JWT_SECRET` | dev value | **Required in production** |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `admin@krikbuzz.live` / dev `admin12345` | Seeded admin account |
+| `DEMO_FAN_EMAIL` / `DEMO_FAN_PASSWORD` | `fan@krikbuzz.live` / dev `fanpass123` | Optional shared fan login |
+| `LLM_PROVIDER` / `LLM_API_KEY` | `groq` / – | Any OpenAI-compatible provider (`groq`, `gemini`, `openrouter`, `openai`, `custom` + `LLM_BASE_URL`). No key → deterministic, grounded fallbacks |
+| `BALL_INTERVAL_MS` | `2500` | Simulator cadence (clamped 300–3000) |
+| `CHAT_RATE_MAX` / `CHAT_RATE_WINDOW_MS` | `5` / `10000` | Chat rate limit |
+| `VAPID_*` | generated | Web Push keys (auto-generated and stored in the DB if empty) |
+
+See [.env.example](./.env.example) for the full list.
+
+## API contract (kept exactly)
+
+| Method & path | Auth | Response |
+|---|---|---|
+| `GET /api/health` | – | `{ "status": "ok" }` |
+| `POST /api/auth/signup` `{email,password,name}` | – | `201 { token, user }` · 409 email taken · 400 invalid |
+| `POST /api/auth/login` `{email,password}` | – | `200 { token, user }` · 401 |
+| `GET /api/matches` | – | `{ matches: [...] }` (includes `demo`) |
+| `GET /api/matches/:id/balls?since=<seq>` | – | `{ balls: [...] }`, every ball with `seq > since`, ascending |
+| `WS /ws?matchId=<id>&since=<seq>` | – | `hello`, then missed balls (`replay: true`), `replay_done`, then live. Every ball is `{"type":"ball","seq":<int>, ...}` |
+| `POST /api/matches/:id/predictions` `{innings, over, bucket}` | Bearer | `201 { prediction }` · 409 `PREDICTION_LOCKED` / `ALREADY_PREDICTED` · 400 bad bucket |
+| `GET /api/matches/:id/leaderboard` | – (Bearer adds `me`) | `{ leaderboard: [...], me }` |
+| `POST /api/matches/:id/chat` `{text}` | Bearer | `201 { message }` · 422 moderation · 429 rate limit |
+| `POST /api/matches/:id/ask` `{question}` | – | `{ answer, grounded, source: rules\|llm\|refusal, facts }` |
+| `POST /api/matches/:id/simulate` `{action?: ball\|pause\|resume\|speed\|new_game, count?, intervalMs?, durationSec?}` | **admin** | 200 · 401 · 403 |
+
+Extras: `GET /api/matches/:id` (snapshot), `/scorecard`, `/summaries`, `/predictions/window`, `/predictions/me`, `GET /api/status`, `/api/push/*`.
+
+`over` is a **0-based over index** everywhere (balls, predictions), the same as cricket notation (`14.3` is over index 14). `innings` is 1 or 2. Other WebSocket events: `commentary`, `chat`, `over_result`, `leaderboard`, `innings_summary`, `presence`, `game_start`, `sim_status`.
+
+## Tests
+
+```bash
+npm test                                  # 48 tests: engine, AI guardrails, contract, WebSocket
+npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
+```
+
+- **Contract tests** (`server/test/api.test.ts`) hit the exact endpoints above on a real in-memory Postgres (PGlite): auth and roles, `since` replay, scoreboard maths, prediction lock, duplicate and scoring, chat 422/429, Ask grounding and refusal, admin-only simulate.
+- **WebSocket tests** (`server/test/ws.test.ts`): fan-out order, reconnect replay from the ring and from the DB, balls bowled *during* a replay (queued + de-duplicated), bad input rejection.
+- **Engine tests** play full seeded games and assert cricket invariants (legal-ball overs, 6 legal balls per over, bowler quotas, no consecutive overs, totals = runs + extras, restart rebuild is identical).
+- **Load test** (local, 50 clients, 20 s): p50 4 ms · p95 8 ms · p99 10 ms · max 11 ms; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence.
+
+## Deploy (Render + Neon, free)
+
+1. Create a free **Neon** Postgres database and copy its connection string.
+2. On **Render**: New → Blueprint → this repo (`render.yaml`). Set `DATABASE_URL`, `ADMIN_PASSWORD`, `DEMO_FAN_PASSWORD`, `LLM_API_KEY`. `JWT_SECRET` is generated.
+3. The service pings its own public URL every 10 minutes (`RENDER_EXTERNAL_URL`), so the free instance doesn't sleep and the demo match stays live. An external uptime monitor on `/api/health` is a good second line.
+
+## Walkthrough notes
+
+**How does a reconnecting fan get missed balls?** The client remembers the last `seq` it applied and reconnects to `/ws?matchId=demo&since=<seq>` with exponential backoff and jitter. The hub adds the socket to the room *first*, in a "replaying" state where live events are queued, then sends every ball after `since` from an in-memory ring of the last 2,000 balls (or Postgres, in pages, for older gaps). It then flushes the queue, skipping anything at or below the last seq it sent, and only then switches the socket to live. Order and no-duplicates are guaranteed server-side; the client also de-duplicates by seq and backfills over REST if it ever sees a jump.
+
+**How do you stop the AI from inventing stats?** (1) The model only sees a fact sheet we computed from stored balls, never raw web knowledge. (2) Common questions don't go to the model at all: an intent router answers them with exact values. (3) Anything the model writes is checked: every number in its reply (digits and number words) must exist in the fact sheet, otherwise we refuse ("I couldn't verify that…"). (4) Predictions and out-of-match questions (careers, weather, other matches) are refused up front. Commentary follows the same rule per ball, and also rejects any player not involved in that ball.
+
+**What breaks first at 100,000 fans?** The reconnect storm after a deploy (everyone asks for a replay at once), then per-instance socket memory, then chat volume. The ring-buffer replay, jittered backoff, Redis fan-out across instances and slow-consumer eviction are in place; next would be sharded chat rooms and a Redis sorted-set leaderboard. Details in [ARCHITECTURE.md §6](./ARCHITECTURE.md#6-what-breaks-first-at-100000-fans).
+
+## AI usage log
+
+| What | Tool | How it was used / verified |
+|---|---|---|
+| Scaffolding and implementation | **Claude Code (Claude Opus 5.5)** | Pair-built the server, simulator, WebSocket hub, AI layer and React client from the brief; every module is covered by the tests above, and the UI was checked in a browser at desktop and 375 px widths |
+| Bugs caught during verification | Claude Code + manual testing | Moderation bypass via run-together words; empty `.env` values resetting `JWT_SECRET` on each boot; an effect returning a Promise (`scrollIntoView` in new Chromium) blanking the page; mobile header overflow; `ws` listed as a dev dependency |
+| Chart colours | Claude Code dataviz validator | Manhattan bar colour `#82ad22` validated for lightness band and contrast on the dark surface |
+| In-product commentary, Ask, moderation, summaries | **Groq** (Llama 3.1 8B instant, Llama 3.3 70B) via the OpenAI-compatible API | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies to prove invented numbers are rejected |
+| UI building blocks | shadcn/ui, tweakcn (Graphite theme), ReactBits | Installed via the shadcn registry CLI, then themed and adapted |
+
+## Design: "Floodlight"
+
+A night-match broadcast look. **Dark Industrial** surfaces in a **Bento Grid** with **Liquid-Glass** cards, under WebGL floodlight rays (ReactBits `LightRays`) and broadcast film grain. Big moments switch to **Typographic Maximalism**: full-screen GSAP timelines for SIX and WICKET, and a lower-third for FOUR. Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold; Big Shoulders Display, Inter and JetBrains Mono, all self-hosted for offline use. Theme tokens started from the tweakcn **Graphite** preset and can be pasted back into tweakcn.com to keep editing.
+
+## Project structure
+
+```
+shared/cricket.ts        domain types + scorecard / scoring maths (server and web)
+server/src/
+  sim/                   T20 engine, teams, seeded RNG, match runner (leader only)
+  hub/hub.ts             WebSocket rooms, ring buffer, replay
+  ai/                    llm client, guardrails, commentary, ask, moderation, summary
+  services/              store (SQL), auth, predictions, chat, push
+  bus/ · infra/          local/Redis pub-sub, leader election, rate limiter, presence
+  http/app.ts            REST routes + static web client
+server/test/             engine, AI, contract and WebSocket tests
+web/src/
+  lib/                   API client, zustand stores, WebSocket hook, offline cache
+  components/match/      scoreboard, feed, predictions, leaderboard, chat, ask, scorecard, overlays
+  components/bits/       ReactBits components   components/ui/  shadcn/ui
+scripts/                 load test, icon generator
+```
+
+## Troubleshooting
+
+- **A platform binary is missing (`@esbuild/win32-x64`, `@rolldown/binding-*`)**: npm can drop optional platform packages when installing into an existing `node_modules`. Run `npm ci` (clean install from the lockfile) and stop running dev servers first on Windows (they lock `esbuild.exe`).
+- **Port in use**: set `PORT` in `.env`.
+- **Service worker** features (offline, push) need a real browser over HTTPS or `localhost`; embedded webviews may not support them.
