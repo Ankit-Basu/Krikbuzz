@@ -62,7 +62,7 @@ neon.tech → New project → region **AWS Asia Pacific (Singapore)** → *Conne
    [krikbuzz] db=postgres bus=local llm=groq simulator=on
    [krikbuzz] keep-alive pinging https://krikbuzz-live.onrender.com every 10 min
    ```
-5. Your link is `https://krikbuzz-live.onrender.com` (Render adds a suffix if the name is taken).
+5. Your link is `https://krikbuzz-live.onrender.com`, or with a suffix if the name is taken. This project's deploy is **https://krikbuzz-live-b6if.onrender.com**; swap it into the commands below.
 
 **Check it:**
 ```bash

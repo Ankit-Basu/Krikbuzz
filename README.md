@@ -4,7 +4,7 @@
 
 **Every ball. Every fan.** A real-time cricket match centre with grounded AI.
 
-**Live:** _https://krikbuzz-live.onrender.com_ (filled in after deploy) · [Architecture](./ARCHITECTURE.md) · [Deploy guide](./DEPLOY.md)
+**Live: [krikbuzz-live-b6if.onrender.com](https://krikbuzz-live-b6if.onrender.com)** · [Live match](https://krikbuzz-live-b6if.onrender.com/match/demo) · [Architecture](./ARCHITECTURE.md) · [Deploy guide](./DEPLOY.md)
 
 </div>
 
@@ -35,12 +35,14 @@ Krikbuzz Live streams an always-live simulated T20 match (`demo`, one ball every
 
 ## Test logins
 
-| Role | Email | Password |
-|---|---|---|
-| Admin (can call `/simulate`) | `admin@krikbuzz.live` | local: `admin12345` · live: set via `ADMIN_PASSWORD` (shared with reviewers on submission) |
-| Fan | `fan@krikbuzz.live` | local: `fanpass123` · live: set via `DEMO_FAN_PASSWORD` |
+| Role | Email | Live password | Local password |
+|---|---|---|---|
+| Admin (can call `/simulate`, opens the admin panel) | `admin@krikbuzz.live` | `KrikAdmin@2026` | `admin12345` |
+| Fan | `fan@krikbuzz.live` | `KrikFan@2026` | `fanpass123` |
 
-Or tap **Join → Quick guest pass** in the app for a one-tap fan account (handy in an incognito window).
+Or tap **Join the crowd → Quick guest pass** for a one-tap fan account (handy in an incognito window).
+
+These are demo-only accounts. Admin controls can't break the always-live match: a pause lasts at most 5 minutes and then play resumes on its own.
 
 ## Quick start
 
