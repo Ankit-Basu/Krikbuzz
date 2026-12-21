@@ -4,7 +4,7 @@
 
 **Every ball. Every fan.** A real-time cricket match centre with grounded AI.
 
-**Live:** _https://krikbuzz-live.onrender.com_ (filled in after deploy) · [Architecture](./ARCHITECTURE.md)
+**Live:** _https://krikbuzz-live.onrender.com_ (filled in after deploy) · [Architecture](./ARCHITECTURE.md) · [Deploy guide](./DEPLOY.md)
 
 </div>
 
@@ -24,7 +24,7 @@ Krikbuzz Live streams an always-live simulated T20 match (`demo`, one ball every
 | M3 | WebSocket fan-out < 1 s; reconnect with `since` gets every missed ball, in order, before live ones | ✅ 50 clients: p99 **10 ms**, 0 missing / duplicate / out-of-order | `server/src/hub/hub.ts`, `scripts/load-test.mjs` |
 | M4 | Predict next over (0-5 / 6-10 / 11+), locked when the over starts, one per fan per over, 10 / 3 scoring, live leaderboard | ✅ | `server/src/services/predictions.ts` |
 | M5 | Realtime chat, 5 msgs / 10 s rate limit (429), AI moderation (422) | ✅ | `server/src/services/chat.ts`, `server/src/ai/moderation.ts` |
-| M6a | One line of AI commentary per ball, from that ball's data only, never blocking the feed | ✅ | `server/src/ai/commentary.ts` |
+| M6a | One line of AI commentary per ball, from that ball's data only, never blocking the feed | ✅ instant grounded line per ball, upgraded by AI (one call per over, within quota) | `server/src/ai/commentary.ts` |
 | M6b | "Ask the match" grounded in stored data, never inventing numbers, refusing what it can't answer | ✅ | `server/src/ai/ask.ts`, `server/src/ai/guardrails.ts` |
 | M7 | Responsive mobile UI, loading / empty / error states, keyboard & screen-reader basics | ✅ | `web/src` (skeletons, error boundaries, `aria-live` ball announcer, focus rings, reduced motion) |
 | G1 | Scale the hub across 2 instances with Redis pub/sub | ✅ | `server/src/bus`, `docker-compose.yml` (2 apps + nginx) |
@@ -48,7 +48,7 @@ Requires **Node 20+**. No database or Redis needed locally: the server falls bac
 
 ```bash
 npm ci                 # use ci, not install (see Troubleshooting)
-cp .env.example .env   # optional: add LLM_API_KEY (free at console.groq.com)
+cp .env.example .env   # optional: add LLM_API_KEYS (free at console.groq.com)
 npm run dev            # API + WS on :8787, web on :5173 (proxied)
 ```
 
@@ -64,12 +64,16 @@ With Docker: `docker compose up --build` starts **2 app instances + Redis + Post
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | – (PGlite) | Postgres connection string (Neon in production) |
+| `DATABASE_URL` | – (PGlite) | Postgres connection string (Supabase session pooler in production, see DEPLOY.md) |
 | `REDIS_URL` | – (in-process) | Enables cross-instance pub/sub, leader election, shared rate limits |
 | `JWT_SECRET` | dev value | **Required in production** |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `admin@krikbuzz.live` / dev `admin12345` | Seeded admin account |
 | `DEMO_FAN_EMAIL` / `DEMO_FAN_PASSWORD` | `fan@krikbuzz.live` / dev `fanpass123` | Optional shared fan login |
-| `LLM_PROVIDER` / `LLM_API_KEY` | `groq` / – | Any OpenAI-compatible provider (`groq`, `gemini`, `openrouter`, `openai`, `custom` + `LLM_BASE_URL`). No key → deterministic, grounded fallbacks |
+| `LLM_PROVIDER` / `LLM_API_KEYS` | `groq` / – | Any OpenAI-compatible provider (`groq`, `gemini`, `openrouter`, `openai`, `custom` + `LLM_BASE_URL`). Several comma-separated keys are **rotated** (round-robin, failover on 429/401, per-key daily quota read from the rate-limit headers). No key → deterministic, grounded fallbacks |
+| `LLM_COMMENTARY_MODE` | `over` | `over`: instant template line per ball, then one AI call per over rewrites all its lines (6× fewer requests) · `ball` · `off` |
+| `LLM_COMMENTARY_RESERVE` | `30` | Daily requests per key that commentary may not use (kept for Ask, moderation, summaries) |
+| `RETAIN_GAMES` | `12` | Keep the balls of the last N games of the looping match (free-tier storage) |
+| `VITE_API_ORIGIN` / `CORS_ORIGINS` | – | Only if the web app is hosted separately (e.g. Vercel) |
 | `BALL_INTERVAL_MS` | `2500` | Simulator cadence (clamped 300–3000) |
 | `CHAT_RATE_MAX` / `CHAT_RATE_WINDOW_MS` | `5` / `10000` | Chat rate limit |
 | `VAPID_*` | generated | Web Push keys (auto-generated and stored in the DB if empty) |
@@ -99,7 +103,7 @@ Extras: `GET /api/matches/:id` (snapshot), `/scorecard`, `/summaries`, `/predict
 ## Tests
 
 ```bash
-npm test                                  # 48 tests: engine, AI guardrails, contract, WebSocket
+npm test                                  # 56 tests: engine, AI guardrails, key rotation, contract, WebSocket
 npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 ```
 
@@ -108,11 +112,9 @@ npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 - **Engine tests** play full seeded games and assert cricket invariants (legal-ball overs, 6 legal balls per over, bowler quotas, no consecutive overs, totals = runs + extras, restart rebuild is identical).
 - **Load test** (local, 50 clients, 20 s): p50 4 ms · p95 8 ms · p99 10 ms · max 11 ms; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence.
 
-## Deploy (Render + Neon, free)
+## Deploy (Render + Supabase, free)
 
-1. Create a free **Neon** Postgres database and copy its connection string.
-2. On **Render**: New → Blueprint → this repo (`render.yaml`). Set `DATABASE_URL`, `ADMIN_PASSWORD`, `DEMO_FAN_PASSWORD`, `LLM_API_KEY`. `JWT_SECRET` is generated.
-3. The service pings its own public URL every 10 minutes (`RENDER_EXTERNAL_URL`), so the free instance doesn't sleep and the demo match stays live. An external uptime monitor on `/api/health` is a good second line.
+Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon's free compute allowance runs out mid-month for a database that never idles), Render web service from `render.yaml`, optional Vercel front end and UptimeRobot. The service pings its own public URL every 10 minutes, so the free instance never sleeps and the demo match stays live.
 
 ## Walkthrough notes
 
@@ -129,7 +131,7 @@ npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 | Scaffolding and implementation | **Claude Code (Claude Opus 5.5)** | Pair-built the server, simulator, WebSocket hub, AI layer and React client from the brief; every module is covered by the tests above, and the UI was checked in a browser at desktop and 375 px widths |
 | Bugs caught during verification | Claude Code + manual testing | Moderation bypass via run-together words; empty `.env` values resetting `JWT_SECRET` on each boot; an effect returning a Promise (`scrollIntoView` in new Chromium) blanking the page; mobile header overflow; `ws` listed as a dev dependency |
 | Chart colours | Claude Code dataviz validator | Manhattan bar colour `#82ad22` validated for lightness band and contrast on the dark surface |
-| In-product commentary, Ask, moderation, summaries | **Groq** (Llama 3.1 8B instant, Llama 3.3 70B) via the OpenAI-compatible API | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies to prove invented numbers are rejected |
+| In-product commentary, Ask, moderation, summaries | **Groq** `openai/gpt-oss-20b` (commentary, moderation) and `openai/gpt-oss-120b` (Ask, summaries), reasoning effort low, keys rotated | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies and a mock provider to prove invented numbers are rejected and 429s fail over to the next key. Verified live: per-over commentary, long-tail Ask, LLM moderation blocking regional hate the rules missed |
 | UI building blocks | shadcn/ui, tweakcn (Graphite theme), ReactBits | Installed via the shadcn registry CLI, then themed and adapted |
 
 ## Design: "Floodlight"

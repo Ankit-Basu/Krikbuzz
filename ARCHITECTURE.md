@@ -141,12 +141,12 @@ The demo match `demo` loops forever: when a game ends the next one starts on the
 
 | Feature | Inputs the model sees | Guardrails | Fallback |
 |---|---|---|---|
-| Commentary (M6a) | One ball's facts only (bowler, batter, outcome, score after) | Single line ≤ 220 chars; **every number must exist in the ball facts**; any known player not in the facts → reject | Deterministic template line (always grounded) |
+| Commentary (M6a) | One ball's facts only (bowler, batter, outcome, score after); in `over` mode one call carries the over's 6+ balls and each returned line is checked against *its own* ball | Single line ≤ 220 chars; **every number must exist in that ball's facts**; any known player not in the facts → reject | Deterministic template line, published instantly for every ball (always grounded) |
 | Ask the match (M6b) | A computed fact sheet (scorecards, leaders, partnerships, last balls) | Intent router answers common questions with exact computed values; LLM only for the long tail, JSON `{answerable, answer}`, **number check against the fact sheet**, temperature 0, question passed as data | Refusal that says what *can* be asked |
 | Moderation (M5) | The message | Rules layer first (< 1 ms; leetspeak, spacing tricks, Hinglish, threats, links); LLM classifier second | Rules verdict (fail-open on the LLM layer only) |
 | Innings summary (G2) | The innings fact sheet + 3 pre-computed highlights | Number check | Deterministic summary |
 
-Never blocking the feed: commentary runs after the ball is already broadcast, as a separate `commentary` event. LLM calls have hard timeouts, per-purpose token buckets (commentary vs interactive), a circuit breaker on 429s, and commentary only spends budget while someone is watching (presence > 0).
+Never blocking the feed: commentary runs after the ball is already broadcast, as a separate `commentary` event: a template line instantly, then an AI rewrite of the whole over when it ends. LLM calls have hard timeouts and per-purpose token buckets. Several API keys are rotated round-robin; a 429 cools that key down until its reset and the same request moves to the next key; a 401 disables the key. Each key's remaining daily quota is read from the rate-limit headers, and commentary may not touch the last `LLM_COMMENTARY_RESERVE` requests, so Ask and moderation keep working when the day's budget runs low. Commentary only spends budget while someone is watching (presence > 0).
 
 ## 6. What breaks first at 100,000 fans
 
@@ -156,7 +156,7 @@ Never blocking the feed: commentary runs after the ball is already broadcast, as
 | 2 | **Single-instance socket count / memory** | ~10–30 KB per socket plus send buffers; one Node process tops out around 20–50k | Horizontal scale over Redis pub/sub (done, G1); `MAX_WS_CLIENTS` back-pressure 503 (done); slow-consumer eviction (done) |
 | 3 | **Chat volume** | 5 msgs / 10 s × 100k fans is far beyond readable, and LLM moderation per message is expensive | Rules-first moderation (done); next: sharded rooms ("sections"), slow mode, sampling the chat feed per client, moderation via a cheap classifier model |
 | 4 | **Prediction scoring burst** at over end | 100k rows graded in one statement | Indexed, single atomic CTE (done); next: batch by user range or move the leaderboard to a Redis sorted set (`ZINCRBY`) |
-| 5 | **LLM rate limits** | Free tiers are about 30 req/min | Commentary is 1 call per ball regardless of viewers (fan-out is just bytes); Ask has rules first; next: cache Ask answers per (question, seq) |
+| 5 | **LLM rate limits** | Free Groq keys allow about 100 requests/day | Commentary cost doesn't grow with viewers (one call per over, fan-out is just bytes); key rotation, quota reserve for Ask/moderation, rules first; next: cache Ask answers per (question, seq), a paid tier for per-ball mode |
 | 6 | Postgres connections | Every instance holds a pool | Small pools (10); hubs never query per message; next: PgBouncer |
 
 The broadcast itself is cheap: one serialised string per ball, about 1 KB × 100k = 100 MB/s for 50 ms, every 2.5 s, spread across instances.

@@ -26,7 +26,7 @@ services:
       JWT_SECRET: compose-demo-secret-change-me
       ADMIN_PASSWORD: admin12345
       INSTANCE_ID: app1
-      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_KEYS: ${LLM_API_KEYS:-}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
