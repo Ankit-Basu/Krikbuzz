@@ -5,7 +5,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 // one .env at the repo root works whether we run from the root or from server/
 dotenv.config({ path: [path.resolve(process.cwd(), '.env'), path.resolve(process.cwd(), '../.env')], quiet: true });
 
-const env = process.env;
+// empty strings in .env (e.g. `JWT_SECRET=`) mean "not set", not "set to empty"
+const env: Record<string, string | undefined> = Object.fromEntries(
+  Object.entries(process.env).map(([k, v]) => [k, v === '' ? undefined : v]),
+);
 const num = (v: string | undefined, d: number) => (v != null && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : d);
 const bool = (v: string | undefined, d: boolean) => (v == null || v === '' ? d : ['1', 'true', 'yes', 'on'].includes(v.toLowerCase()));
 
@@ -51,7 +54,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
   const jwtSecret = env.JWT_SECRET ?? (production ? '' : 'dev-only-insecure-secret-change-me');
   const base: Config = {
     production,
-    port: num(env.PORT, 8080),
+    port: num(env.PORT, 8787),
     instanceId: env.INSTANCE_ID ?? `${(env.HOSTNAME ?? 'local').slice(0, 12)}-${randomUUID().slice(0, 6)}`,
     databaseUrl: env.DATABASE_URL ?? '',
     pgliteDir: env.PGLITE_DIR ?? '.data/pglite',

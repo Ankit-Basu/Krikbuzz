@@ -12,7 +12,7 @@ import WebSocket from 'ws';
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, arr) => (a.startsWith('--') ? [...acc, [a.slice(2), arr[i + 1]]] : acc), []),
 );
-const base = (args.url ?? 'http://localhost:8080').replace(/\/$/, '');
+const base = (args.url ?? 'http://localhost:8787').replace(/\/$/, '');
 const matchId = args.match ?? 'demo';
 const N = Number(args.clients ?? 50);
 const seconds = Number(args.seconds ?? 20);
