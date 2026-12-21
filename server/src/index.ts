@@ -9,6 +9,15 @@ sys.server.listen(config.port, () => {
   log.info(`[krikbuzz] db=${sys.db.kind} bus=${sys.bus.kind} llm=${sys.llm.provider} simulator=${config.simulatorEnabled ? 'on' : 'off'}`);
 });
 
+// Free hosts (Render) sleep after ~15 min without inbound traffic, which would pause the
+// "always live" demo match. Ping our own public URL so the simulator keeps bowling.
+const publicUrl = process.env.KEEPALIVE_URL || process.env.RENDER_EXTERNAL_URL;
+if (publicUrl && process.env.KEEPALIVE !== 'false') {
+  const ping = () => fetch(`${publicUrl.replace(/\/$/, '')}/api/health`).catch(() => {});
+  setInterval(ping, 10 * 60_000).unref();
+  log.info(`[krikbuzz] keep-alive pinging ${publicUrl} every 10 min`);
+}
+
 let closing = false;
 async function shutdown(signal: string) {
   if (closing) return;
