@@ -57,7 +57,7 @@ export async function summariseInnings(llm: Llm, f: MatchFacts, inningsNo: numbe
   const inn = f.innings.find((i) => i.innings === inningsNo)!;
   const base = deterministicSummary(f, inn);
   const out: InningsSummary = { matchId, game: f.match.game, innings: inningsNo, ...base, source: 'template' };
-  if (!llm.available) return out;
+  if (!llm.canSpend('interactive')) return out;
   try {
     const facts = { innings: inn, result: f.match.result, highlights: base.highlights };
     const raw = await llm.chat({

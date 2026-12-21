@@ -87,7 +87,7 @@ Reply JSON only: {"allowed": boolean, "category": "ok"|"profanity"|"harassment"|
 
 export async function moderate(text: string, llm: Llm): Promise<ModerationResult> {
   const rules = ruleModerate(text);
-  if (!rules.allowed || !llm.available) return rules;
+  if (!rules.allowed || !llm.canSpend('interactive')) return rules;
   try {
     const raw = await llm.chat({
       purpose: 'interactive',

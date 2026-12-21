@@ -25,6 +25,7 @@ const fakeLlm = (reply: string): Llm => ({
   available: true,
   provider: 'fake',
   chat: async () => reply,
+  canSpend: () => true,
   stats: () => ({ calls: 0, failures: 0, rateLimited: 0, circuitOpenUntil: 0 }),
 });
 
@@ -72,6 +73,7 @@ describe('Ask the match', () => {
     const r = await answerQuestion('what colour are the sight screens?', facts, {
       ...fakeLlm(''),
       available: false,
+      canSpend: () => false,
     });
     expect(r.source).toBe('refusal');
   });

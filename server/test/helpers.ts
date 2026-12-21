@@ -29,7 +29,7 @@ export async function startTestApp(opts: { llm?: Llm } = {}): Promise<TestApp> {
       adminEmail: 'admin@test.dev',
       adminPassword: 'admin-pass-123',
       jwtSecret: 'test-secret',
-      llm: { provider: 'none', apiKey: '', baseUrl: '', modelFast: '', modelSmart: '', commentaryRpm: 0, interactiveRpm: 0, timeoutMs: 1000 },
+      llm: { provider: 'none', apiKey: '', apiKeys: [], baseUrl: '', modelFast: '', modelSmart: '', commentaryRpm: 0, interactiveRpm: 0, timeoutMs: 1000, commentaryMode: 'over', commentaryReserve: 0 },
     },
     opts,
   );

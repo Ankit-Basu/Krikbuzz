@@ -15,7 +15,8 @@ const bool = (v: string | undefined, d: boolean) => (v == null || v === '' ? d :
 export type LlmProvider = 'groq' | 'gemini' | 'openrouter' | 'openai' | 'custom' | 'none';
 
 const PROVIDER_DEFAULTS: Record<Exclude<LlmProvider, 'none' | 'custom'>, { baseUrl: string; fast: string; smart: string }> = {
-  groq: { baseUrl: 'https://api.groq.com/openai/v1', fast: 'llama-3.1-8b-instant', smart: 'llama-3.3-70b-versatile' },
+  // Groq retired the Llama 3.x chat models; gpt-oss is what free keys get (Dec 2026)
+  groq: { baseUrl: 'https://api.groq.com/openai/v1', fast: 'openai/gpt-oss-20b', smart: 'openai/gpt-oss-120b' },
   gemini: {
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     fast: 'gemini-2.5-flash-lite',
@@ -30,19 +31,24 @@ const PROVIDER_DEFAULTS: Record<Exclude<LlmProvider, 'none' | 'custom'>, { baseU
 };
 
 function llmConfig() {
-  const key = env.LLM_API_KEY ?? env.GROQ_API_KEY ?? env.GEMINI_API_KEY ?? env.OPENROUTER_API_KEY ?? '';
+  // LLM_API_KEYS="k1,k2,k3" (rotated) or a single LLM_API_KEY; provider-specific names also work
+  const raw = env.LLM_API_KEYS ?? env.LLM_API_KEY ?? env.GROQ_API_KEY ?? env.GEMINI_API_KEY ?? env.OPENROUTER_API_KEY ?? '';
+  const keys = [...new Set(raw.split(',').map((k) => k.trim()).filter(Boolean))];
   let provider = (env.LLM_PROVIDER as LlmProvider | undefined) ?? undefined;
   if (!provider) {
     if (env.GROQ_API_KEY) provider = 'groq';
     else if (env.GEMINI_API_KEY) provider = 'gemini';
     else if (env.OPENROUTER_API_KEY) provider = 'openrouter';
-    else provider = key ? 'groq' : 'none';
+    else provider = keys.length ? 'groq' : 'none';
   }
-  if (!key || provider === 'none') return { provider: 'none' as LlmProvider, apiKey: '', baseUrl: '', modelFast: '', modelSmart: '' };
+  if (!keys.length || provider === 'none') {
+    return { provider: 'none' as LlmProvider, apiKey: '', apiKeys: [] as string[], baseUrl: '', modelFast: '', modelSmart: '' };
+  }
   const d = provider === 'custom' ? { baseUrl: '', fast: '', smart: '' } : PROVIDER_DEFAULTS[provider];
   return {
     provider,
-    apiKey: key,
+    apiKey: keys[0]!,
+    apiKeys: keys,
     baseUrl: (env.LLM_BASE_URL ?? d.baseUrl).replace(/\/$/, ''),
     modelFast: env.LLM_MODEL_FAST ?? env.LLM_MODEL ?? d.fast,
     modelSmart: env.LLM_MODEL_SMART ?? env.LLM_MODEL ?? d.smart,
@@ -76,6 +82,11 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       commentaryRpm: num(env.LLM_COMMENTARY_RPM, 24),
       interactiveRpm: num(env.LLM_INTERACTIVE_RPM, 20),
       timeoutMs: num(env.LLM_TIMEOUT_MS, 6000),
+      // "over": instant template line per ball, then ONE call per over upgrades all its lines (6x fewer calls)
+      // "ball": one call per ball (needs a paid tier) · "off": templates only
+      commentaryMode: ((env.LLM_COMMENTARY_MODE as 'ball' | 'over' | 'off' | undefined) ?? 'over'),
+      // daily requests per key that commentary may NOT touch, so Ask / moderation / summaries keep working
+      commentaryReserve: num(env.LLM_COMMENTARY_RESERVE, 30),
     },
     vapid: {
       publicKey: env.VAPID_PUBLIC_KEY ?? '',
@@ -85,6 +96,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     webDist: env.WEB_DIST ?? '',
     maxClientsPerInstance: num(env.MAX_WS_CLIENTS, 20_000),
     ringSize: num(env.RING_SIZE, 2000),
+    retainGames: num(env.RETAIN_GAMES, 12),
     logLevel: (env.LOG_LEVEL as Config['logLevel']) ?? 'info',
   };
   if (production && !env.JWT_SECRET) {
@@ -115,16 +127,20 @@ export interface Config {
   llm: {
     provider: LlmProvider;
     apiKey: string;
+    apiKeys: string[];
     baseUrl: string;
     modelFast: string;
     modelSmart: string;
     commentaryRpm: number;
     interactiveRpm: number;
     timeoutMs: number;
+    commentaryMode: 'ball' | 'over' | 'off';
+    commentaryReserve: number;
   };
   vapid: { publicKey: string; privateKey: string; subject: string };
   webDist: string;
   maxClientsPerInstance: number;
   ringSize: number;
+  retainGames: number;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
 }
