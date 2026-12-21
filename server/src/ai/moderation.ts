@@ -44,22 +44,23 @@ export function ruleModerate(text: string): ModerationResult {
   const { words, squashed, lower } = normalise(text);
   const squashedWords = squashed.split(' ').map(collapse);
   const all = new Set([...words, ...squashedWords]);
-  // profanity: substring match on long stems ("fuuuckin" still hits). Insults + slurs: whole words only,
-  // so "Pakistan" or "trashed" never trip the filter.
-  const has = (list: string[], wholeWord = false) =>
+  // profanity: substring match on long stems ("fuuuckin" still hits). Slurs: whole words only, so
+  // "Pakistan" never trips the filter. Insults: word prefixes, but only block when aimed at a person.
+  const has = (list: string[], mode: 'substring' | 'prefix' | 'word' = 'substring') =>
     list.find((stem) => {
       const s = collapse(stem);
-      if (wholeWord || s.length <= 3) return all.has(s) || all.has(`${s}s`);
-      for (const w of all) if (w.includes(s)) return true;
+      if (mode === 'word' || s.length <= 3) return all.has(s) || all.has(`${s}s`);
+      for (const w of all) if (mode === 'prefix' ? w.startsWith(s) : w.includes(s)) return true;
       return false;
     });
 
   for (const re of THREATS) if (re.test(lower) || re.test(squashed)) return block('threat', 'Threats of violence are not allowed.');
-  const hate = has(HATE, true);
+  const hate = has(HATE, 'word');
   if (hate) return block('hate', 'Hate speech and slurs are not allowed.');
   const prof = has(PROFANITY);
   if (prof) return block('profanity', 'Keep it clean: abusive language is not allowed.');
-  const insult = has(INSULTS, true);
+  // prefix: catches run-together text like "idiotwhat"; only blocks when aimed at someone (below)
+  const insult = has(INSULTS, 'prefix');
   if (insult) {
     // an insult aimed at someone ("you idiot", "he is a moron", "<name> is useless") is harassment;
     // criticising play ("what a useless shot") is fine

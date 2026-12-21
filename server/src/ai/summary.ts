@@ -43,7 +43,7 @@ export function deterministicSummary(f: MatchFacts, inn: InningsFacts): Omit<Inn
     highlights.push({ title: 'Boundaries', detail: `${inn.fours} fours and ${inn.sixes} sixes in the innings, ${inn.extras.total} extras conceded.` });
   }
   const headline = `${inn.battingTeam} ${inn.runs}/${inn.wickets} (${inn.overs} ov)`;
-  let summary = `${inn.battingTeam} finished on ${inn.runs}/${inn.wickets} in ${inn.overs} overs at a run rate of ${inn.runRate}.`;
+  let summary = `${inn.battingTeam} finished on ${inn.runs}/${inn.wickets} in ${inn.overs} overs at a run rate of ${inn.runRate.toFixed(2)}.`;
   if (inn.innings === 1) summary += ` ${inn.bowlingTeam} need ${inn.runs + 1} to win.`;
   else if (f.match.result) summary += ` ${f.match.result}.`;
   return { headline, summary, highlights: highlights.slice(0, 3) };

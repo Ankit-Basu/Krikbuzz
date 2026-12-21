@@ -107,7 +107,7 @@ describe('commentary', () => {
 });
 
 describe('chat moderation (rules layer)', () => {
-  it.each(['you are an idiot', 'f*ck you', 'F U C K this', 'teri maa ki... chutiya', 'bhenchod umpire', 'I will kill you', 'kys loser', 'check www.spam.com'])(
+  it.each(['you are an idiot', 'you are an idiotWhat a chase', 'f*ck you', 'F U C K this', 'teri maa ki... chutiya', 'bhenchod umpire', 'I will kill you', 'kys loser', 'check www.spam.com'])(
     'blocks %s',
     (t) => expect(ruleModerate(t).allowed).toBe(false),
   );
