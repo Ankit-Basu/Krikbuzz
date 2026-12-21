@@ -28,7 +28,22 @@ const toBall = (r: BallRow): Ball => ({ ...r.payload, commentary: r.commentary, 
 
 /** Data access for matches, games and balls. All SQL lives here. */
 export class Store {
+  /** Tiny read cache for hot paths (snapshot, Ask, scorecard): saves database egress on free tiers. */
+  private cache = new Map<string, { at: number; value: unknown }>();
+
   constructor(readonly db: Db) {}
+
+  private async cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+    const hit = this.cache.get(key);
+    if (hit && Date.now() - hit.at < ttlMs) return hit.value as T;
+    const value = await load();
+    this.cache.set(key, { at: Date.now(), value });
+    return value;
+  }
+
+  private invalidate(matchId: string) {
+    for (const k of this.cache.keys()) if (k.includes(`:${matchId}:`) || k.endsWith(`:${matchId}`)) this.cache.delete(k);
+  }
 
   async ensureMatch(id: string, title: string): Promise<MatchRow> {
     await this.db.query(`INSERT INTO matches (id, title) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING`, [id, title]);
@@ -102,6 +117,7 @@ export class Store {
   }
 
   async insertBall(ball: Ball, q: Queryable = this.db): Promise<void> {
+    this.invalidate(ball.matchId);
     const { commentary: _c, commentarySource: _s, ...payload } = ball;
     await q.query(
       `INSERT INTO balls (match_id, seq, game, innings, over_no, ball_in_over, is_legal, total_runs, is_wicket, payload, created_at)
@@ -123,6 +139,7 @@ export class Store {
   }
 
   async setCommentary(matchId: string, seq: number, text: string, source: 'ai' | 'template') {
+    this.invalidate(matchId);
     await this.db.query(`UPDATE balls SET commentary = $3, commentary_source = $4 WHERE match_id = $1 AND seq = $2`, [
       matchId,
       seq,
@@ -151,6 +168,11 @@ export class Store {
       [matchId, since, limit],
     );
     return rows.map(toBall);
+  }
+
+  /** Cached for up to 1 s and invalidated on every write by this instance (read paths only). */
+  gameBallsCached(matchId: string, game: number): Promise<Ball[]> {
+    return this.cached(`gb:${matchId}:${game}`, 1000, () => this.gameBalls(matchId, game));
   }
 
   async gameBalls(matchId: string, game: number): Promise<Ball[]> {
@@ -185,6 +207,19 @@ export class Store {
       highlights: r.highlights as InningsSummary['highlights'],
       source: r.source as InningsSummary['source'],
     }));
+  }
+
+  /**
+   * Retention for free-tier storage: keep the balls of the last `keepGames` games of a looping match
+   * (a reconnecting fan never needs older history) and a week of chat. Leaderboard points stay.
+   */
+  async pruneOldGames(matchId: string, currentGame: number, keepGames: number) {
+    const cutoff = currentGame - keepGames;
+    if (cutoff < 1) return { balls: 0 };
+    const r = await this.db.query(`DELETE FROM balls WHERE match_id = $1 AND game <= $2`, [matchId, cutoff]);
+    await this.db.query(`DELETE FROM chat_messages WHERE match_id = $1 AND created_at < now() - interval '7 days'`, [matchId]);
+    await this.db.query(`DELETE FROM moderation_log WHERE created_at < now() - interval '7 days'`);
+    return { balls: r.rowCount };
   }
 
   async kvGet<T>(key: string): Promise<T | null> {

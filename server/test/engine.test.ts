@@ -89,3 +89,27 @@ describe('simulation engine', () => {
     expect(second.score.target).toBe(first.score.runs + 1);
   });
 });
+
+describe('retention', () => {
+  it('prunes balls of games older than the retention window, keeping recent games', async () => {
+    const { startTestApp } = await import('./helpers.js');
+    const t = await startTestApp();
+    try {
+      const db = t.sys.db;
+      await db.query(`DELETE FROM balls WHERE match_id = 'demo'`);
+      let seq = 1000;
+      for (let game = 1; game <= 5; game++)
+        for (let i = 0; i < 3; i++)
+          await db.query(
+            `INSERT INTO balls (match_id, seq, game, innings, over_no, ball_in_over, is_legal, total_runs, payload) VALUES ('demo', $1, $2, 1, 0, 1, true, 0, '{}')`,
+            [seq++, game],
+          );
+      const out = await t.sys.store.pruneOldGames('demo', 5, 2);
+      expect(out.balls).toBe(9);
+      const { rows } = await db.query<{ game: number }>(`SELECT DISTINCT game FROM balls WHERE match_id = 'demo' ORDER BY game`);
+      expect(rows.map((r) => r.game)).toEqual([4, 5]);
+    } finally {
+      await t.close();
+    }
+  });
+});

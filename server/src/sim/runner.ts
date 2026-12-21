@@ -1,5 +1,5 @@
 import type { Ball } from '../../../shared/cricket.js';
-import { aiCommentary, templateCommentary } from '../ai/commentary.js';
+import { aiCommentary, aiCommentaryBatch, templateCommentary } from '../ai/commentary.js';
 import { buildFacts } from '../ai/facts.js';
 import type { Llm } from '../ai/llm.js';
 import { summariseInnings } from '../ai/summary.js';
@@ -20,6 +20,8 @@ export interface RunnerDeps {
   predictions: PredictionService;
   presence: Presence;
   push: PushService | null;
+  commentaryMode: 'ball' | 'over' | 'off';
+  retainGames: number;
 }
 
 export interface SimStatus {
@@ -47,6 +49,7 @@ export class MatchRunner {
   private nextAt = 0;
   private rng: Rng;
   private title = '';
+  private overBuffer: Ball[] = [];
 
   constructor(
     readonly matchId: string,
@@ -169,7 +172,13 @@ export class MatchRunner {
       }
       if (ball.events.includes('INNINGS_END')) {
         await predictions.voidAfter(this.matchId, ball.game, ball.innings, ball.over);
-        if (ball.events.includes('MATCH_END')) await store.completeGame(this.matchId, ball.game, ball.result ?? 'Complete');
+        if (ball.events.includes('MATCH_END')) {
+          await store.completeGame(this.matchId, ball.game, ball.result ?? 'Complete');
+          if (this.deps.retainGames > 0) {
+            const pruned = await store.pruneOldGames(this.matchId, ball.game, this.deps.retainGames);
+            if (pruned.balls) log.info(`[sim] retention: pruned ${pruned.balls} balls older than ${this.deps.retainGames} games`);
+          }
+        }
         await this.summarise(ball);
       }
     } catch (e) {
@@ -177,23 +186,44 @@ export class MatchRunner {
     }
   }
 
+  /**
+   * Every ball gets a grounded template line immediately. AI then upgrades it, within budget and only
+   * while someone is watching: per ball ("ball" mode) or one call per finished over ("over" mode).
+   */
   private async commentate(ball: Ball) {
-    const { llm, store, bus, presence } = this.deps;
-    let text: string | null = null;
-    let source: 'ai' | 'template' = 'template';
-    // spend LLM budget only while someone is watching; the template line is always grounded
-    if (llm.available && (await presence.total(this.matchId).catch(() => 0)) > 0) {
+    const { llm, presence, commentaryMode } = this.deps;
+    const watching = async () => llm.available && llm.canSpend('commentary') && (await presence.total(this.matchId).catch(() => 0)) > 0;
+
+    if (commentaryMode === 'ball' && (await watching())) {
       try {
-        text = await aiCommentary(llm, ball);
-        if (text) source = 'ai';
+        const text = await aiCommentary(llm, ball);
+        if (text) return this.publishCommentary(ball.seq, text, 'ai');
       } catch {
         /* rate limited / timeout → template */
       }
     }
-    text ??= templateCommentary(ball);
+    await this.publishCommentary(ball.seq, templateCommentary(ball), 'template');
+
+    if (commentaryMode !== 'over') return;
+    const first = this.overBuffer[0];
+    if (first && (first.game !== ball.game || first.innings !== ball.innings || first.over !== ball.over)) this.overBuffer = [];
+    this.overBuffer.push(ball);
+    if (!ball.events.includes('OVER_END') && !ball.events.includes('INNINGS_END')) return;
+    const over = this.overBuffer;
+    this.overBuffer = [];
+    if (!(await watching())) return;
     try {
-      await store.setCommentary(this.matchId, ball.seq, text, source);
-      await bus.publish(this.matchId, JSON.stringify({ type: 'commentary', seq: ball.seq, text, source }));
+      const lines = await aiCommentaryBatch(llm, over);
+      for (const [seq, text] of lines) await this.publishCommentary(seq, text, 'ai');
+    } catch {
+      /* keep the template lines */
+    }
+  }
+
+  private async publishCommentary(seq: number, text: string, source: 'ai' | 'template') {
+    try {
+      await this.deps.store.setCommentary(this.matchId, seq, text, source);
+      await this.deps.bus.publish(this.matchId, JSON.stringify({ type: 'commentary', seq, text, source }));
     } catch (e) {
       log.warn('[sim] commentary publish failed', (e as Error).message);
     }

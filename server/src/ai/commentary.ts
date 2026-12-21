@@ -1,7 +1,7 @@
 import { outcomeText, type Ball } from '../../../shared/cricket.js';
 import { TEAMS } from '../sim/teams.js';
 import { checkGrounded, factNumbers, mentionsUnknownPlayer } from './guardrails.js';
-import type { Llm } from './llm.js';
+import { parseJsonObject, type Llm } from './llm.js';
 
 const ALL_PLAYERS = TEAMS.flatMap((t) => t.players.map((p) => p.name));
 const surname = (n: string) => n.split(' ').slice(-1)[0]!;
@@ -33,6 +33,7 @@ Rules:
 - Use ONLY facts in the JSON. Never invent statistics, records, speeds, distances, history or player details.
 - Any number you write must appear in the JSON. Prefer no numbers at all except the score.
 - Mention only the batter, non-striker, bowler or fielder named in the JSON.
+- Roles matter: the bowler bowls, the batter bats (scores runs or gets out). Never say a batter bowled.
 - No hashtags, no emojis, no quotes, no line breaks.`;
 
 /** Deterministic, always-grounded fallback commentary (used when the LLM is off, slow or rate limited). */
@@ -96,4 +97,36 @@ export async function aiCommentary(llm: Llm, b: Ball): Promise<string | null> {
     timeoutMs: 4000,
   });
   return validateCommentary(raw, b);
+}
+
+const BATCH_SYSTEM = `${SYSTEM}
+You get a JSON array of the deliveries of ONE over. Return JSON only:
+{"lines":[{"seq":<seq>,"text":"<one line>"}]} with exactly one line per delivery, in the same order.
+Each line may only use the facts of its own delivery. Vary the wording between lines.`;
+
+/**
+ * One call upgrades a whole over (6x fewer requests than per-ball). Every returned line is validated
+ * against ITS OWN ball's facts; lines that fail keep the grounded template text.
+ */
+export async function aiCommentaryBatch(llm: Llm, balls: Ball[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (!balls.length) return out;
+  const raw = await llm.chat({
+    purpose: 'commentary',
+    model: 'fast',
+    system: BATCH_SYSTEM,
+    user: JSON.stringify(balls.map((b) => ({ seq: b.seq, ...ballFacts(b) }))),
+    maxTokens: 70 * balls.length,
+    temperature: 0.8,
+    json: true,
+    timeoutMs: 12_000,
+  });
+  const parsed = parseJsonObject<{ lines?: { seq?: number; text?: string }[] }>(raw);
+  for (const l of parsed?.lines ?? []) {
+    const ball = balls.find((b) => b.seq === l.seq);
+    if (!ball || typeof l.text !== 'string') continue;
+    const ok = validateCommentary(l.text, ball);
+    if (ok) out.set(ball.seq, ok);
+  }
+  return out;
 }

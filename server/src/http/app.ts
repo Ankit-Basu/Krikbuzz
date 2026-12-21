@@ -159,7 +159,9 @@ export function createApp(s: Services) {
   });
 
   // ------------------------------------------------------------------ matches & balls
+  let matchesCache: { at: number; body: unknown } | null = null;
   api.get('/matches', async (_req, res) => {
+    if (matchesCache && Date.now() - matchesCache.at < 1000) return res.json(matchesCache.body);
     const matches = await s.store.listMatches();
     const out = await Promise.all(
       matches.map(async (m) => {
@@ -178,6 +180,7 @@ export function createApp(s: Services) {
         };
       }),
     );
+    matchesCache = { at: Date.now(), body: { matches: out } };
     res.json({ matches: out });
   });
 
@@ -193,7 +196,7 @@ export function createApp(s: Services) {
   api.get('/matches/:id', loadMatch, async (req, res) => {
     const m = res.locals.match;
     const game = await s.store.latestGame(m.id);
-    const balls = game ? await s.store.gameBalls(m.id, game.game) : [];
+    const balls = game ? await s.store.gameBallsCached(m.id, game.game) : [];
     const meta = game ? s.store.gameMeta(game) : null;
     res.json({
       match: { id: m.id, title: m.title, status: m.status },
@@ -224,7 +227,7 @@ export function createApp(s: Services) {
     const gameNo = req.query.game ? Number(req.query.game) : (await s.store.latestGame(res.locals.match.id))?.game;
     const game = gameNo ? await s.store.getGame(res.locals.match.id, gameNo) : null;
     if (!game) throw notFound('No game yet');
-    const card = buildGameCard(s.store.gameMeta(game), await s.store.gameBalls(res.locals.match.id, game.game));
+    const card = buildGameCard(s.store.gameMeta(game), await s.store.gameBallsCached(res.locals.match.id, game.game));
     res.json({ scorecard: card });
   });
 
@@ -272,7 +275,7 @@ export function createApp(s: Services) {
     const m = res.locals.match;
     const game = await s.store.latestGame(m.id);
     if (!game) return res.json({ answer: 'The match has not started yet, so there is no data to answer from.', grounded: true, source: 'refusal', intent: 'no_data', facts: [] });
-    const { facts } = buildFacts(m.title, s.store.gameMeta(game), await s.store.gameBalls(m.id, game.game));
+    const { facts } = buildFacts(m.title, s.store.gameMeta(game), await s.store.gameBallsCached(m.id, game.game));
     res.json(await answerQuestion(body.question, facts, s.llm));
   });
 
