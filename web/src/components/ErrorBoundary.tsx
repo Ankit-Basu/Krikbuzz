@@ -18,7 +18,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; label?: stri
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <div role="alert" className={cn('glass flex flex-col items-center justify-center gap-3 rounded-3xl p-6 text-center', this.props.className)}>
+      <div role="alert" className={cn('panel flex flex-col items-center justify-center gap-3 rounded-3xl p-6 text-center', this.props.className)}>
         <TriangleAlert className="size-6 text-six" aria-hidden />
         <p className="font-semibold">{this.props.label ?? 'This section'} hit a snag.</p>
         <p className="text-sm text-muted-foreground">The rest of the match centre is still live.</p>

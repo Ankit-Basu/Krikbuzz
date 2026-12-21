@@ -106,6 +106,20 @@ describe('commentary', () => {
     expect(validateCommentary('What a shot, that is his 37th boundary of the season!', b)).toBeNull();
     expect(validateCommentary('Varun Chakra would have loved bowling that one.', { ...b, bowler: 'Jasraj Gill' })).toBeNull();
   });
+  it('keeps multi-word surnames whole and capitalises them at the start of a sentence', () => {
+    const { balls } = midGame(60);
+    const b = { ...balls.find((x) => !x.wicket && !x.extraType && x.runsBat === 4)!, batter: 'Ryan du Toit' };
+    const line = templateCommentary(b);
+    expect(line).toMatch(/\b[Dd]u Toit\b/);
+    expect(line).not.toMatch(/(^|[^u] )Toit\b/);
+  });
+  it('cleans up generated-sounding model lines', () => {
+    const { balls } = midGame(30);
+    const b = balls[0]!;
+    const bowler = b.bowler.split(' ').slice(1).join(' ');
+    expect(validateCommentary(`Tidy from ${bowler} \u2014 nothing doing there.`, b)).toBe(`Tidy from ${bowler}, nothing doing there.`);
+    expect(validateCommentary(`Incredible stuff from ${bowler}.`, b)).toBeNull();
+  });
 });
 
 describe('chat moderation (rules layer)', () => {

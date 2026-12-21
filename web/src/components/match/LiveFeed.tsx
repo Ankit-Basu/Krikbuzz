@@ -1,36 +1,20 @@
-import { Bot, ChevronDown, Radio, Sparkles } from 'lucide-react'
+import { Bot, ChevronDown, Radio } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ballChip, type Ball } from '@shared/cricket'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { chipTone, describeBall } from '@/lib/card'
-import { prefersReducedMotion } from '@/lib/device'
 import { useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { SummaryCards } from './SummaryCards'
 
-function Typewriter({ text, animate }: { text: string; animate: boolean }) {
-  const [n, setN] = useState(animate ? 0 : text.length)
-  useEffect(() => {
-    if (!animate || prefersReducedMotion()) return setN(text.length)
-    setN(0)
-    let raf = 0
-    const start = performance.now()
-    const tick = (t: number) => {
-      const next = Math.min(text.length, Math.floor((t - start) / 14))
-      setN(next)
-      if (next < text.length) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [text, animate])
+/** New lines fade in; an upgraded (AI) line swaps in place the same way. */
+function LineText({ text, animate }: { text: string; animate: boolean }) {
   return (
-    <>
-      <span aria-hidden>{text.slice(0, n)}</span>
-      {n < text.length && <span aria-hidden className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse bg-primary" />}
-      <span className="sr-only">{text}</span>
-    </>
+    <span key={text} className={animate ? 'animate-in fade-in duration-500' : undefined}>
+      {text}
+    </span>
   )
 }
 
@@ -65,8 +49,12 @@ function BallRow({ b, fresh }: { b: Ball; fresh: boolean }) {
         <p className="mt-0.5 text-sm leading-relaxed text-foreground/85">
           {c ? (
             <>
-              {c.source === 'ai' && <Sparkles className="mr-1 inline size-3.5 -translate-y-0.5 text-primary" aria-label="AI commentary" />}
-              <Typewriter text={c.text} animate={fresh} />
+              {c.source === 'ai' && (
+                <span className="mr-1.5 rounded bg-white/8 px-1 py-px align-[1px] font-mono text-[10px] text-muted-foreground" title="Written by AI from this ball's data, then checked">
+                  AI
+                </span>
+              )}
+              <LineText text={c.text} animate={fresh} />
             </>
           ) : (
             <span className="flex items-center gap-2 text-muted-foreground">
@@ -133,13 +121,13 @@ export function LiveFeed({ className }: { className?: string }) {
   }, [balls, limit])
 
   return (
-    <section aria-labelledby="feed-title" className={cn('glass flex min-h-0 flex-col rounded-3xl', className)}>
+    <section aria-labelledby="feed-title" className={cn('panel flex min-h-0 flex-col rounded-3xl', className)}>
       <div className="flex items-center justify-between px-5 pt-4 pb-2">
-        <h2 id="feed-title" className="flex items-center gap-2 font-display text-xl font-extrabold tracking-wide uppercase">
+        <h2 id="feed-title" className="flex items-center gap-2 text-base font-semibold tracking-tight">
           <Radio className="size-4 text-primary" aria-hidden /> Ball by ball
         </h2>
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Sparkles className="size-3 text-primary" aria-hidden /> AI commentary
+          <Bot className="size-3.5" aria-hidden /> AI commentary, fact-checked
         </span>
       </div>
       <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-3 pb-3">

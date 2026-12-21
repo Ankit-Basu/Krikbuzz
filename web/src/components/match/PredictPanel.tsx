@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { BUCKETS, pointsFor, type Bucket } from '@shared/cricket'
 import ClickSpark from '@/components/bits/ClickSpark'
-import Magnet from '@/components/bits/Magnet'
 import { Button } from '@/components/ui/button'
 import { api, ApiError, type OverResult, type Prediction } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -17,7 +16,7 @@ const key = (game: number, innings: number, over: number) => `${game}:${innings}
 const BUCKET_COPY: Record<Bucket, { label: string; hint: string }> = {
   '0-5': { label: '0–5', hint: 'Tight over' },
   '6-10': { label: '6–10', hint: 'Par over' },
-  '11+': { label: '11+', hint: 'Fireworks' },
+  '11+': { label: '11+', hint: 'Big over' },
 }
 
 export function PredictPanel({ matchId, className }: { matchId: string; className?: string }) {
@@ -91,12 +90,11 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
   const lockPct = target ? Math.max(0.04, target.ballsToLock / 6) : 0
 
   return (
-    <section aria-labelledby="predict-title" className={cn('glass relative overflow-hidden rounded-3xl p-5', className)}>
-      <div aria-hidden className="pointer-events-none absolute -top-20 -left-20 size-56 rounded-full bg-primary/20 blur-3xl" />
+    <section aria-labelledby="predict-title" className={cn('panel relative overflow-hidden rounded-3xl p-5', className)}>
       <div className="relative">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="predict-title" className="flex items-center gap-2 font-display text-xl font-extrabold tracking-wide uppercase">
+            <h2 id="predict-title" className="flex items-center gap-2 text-base font-semibold tracking-tight">
               <Target className="size-4 text-primary" aria-hidden /> Predict the over
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -134,16 +132,16 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
               const picked = current?.bucket === b
               const disabled = !target || !!current || busy !== null
               return (
-                <Magnet key={b} padding={30} magnetStrength={6} disabled={disabled} wrapperClassName="!block" innerClassName="!block">
                   <button
+                    key={b}
                     type="button"
                     onClick={() => predict(b)}
                     disabled={disabled}
                     aria-pressed={picked}
                     className={cn(
-                      'group relative flex w-full flex-col items-center gap-0.5 rounded-2xl border px-2 py-3.5 transition-all focus-visible:outline-2',
+                      'group relative flex w-full flex-col items-center gap-0.5 rounded-xl border px-2 py-3.5 transition-colors focus-visible:outline-2',
                       picked
-                        ? 'border-primary bg-primary text-primary-foreground shadow-[0_0_30px_-6px_var(--pitch)]'
+                        ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-white/10 bg-white/4 hover:border-primary/50 hover:bg-primary/10 disabled:opacity-45 disabled:hover:border-white/10 disabled:hover:bg-white/4',
                     )}
                   >
@@ -158,7 +156,6 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
                       )}
                     </span>
                   </button>
-                </Magnet>
               )
             })}
           </div>

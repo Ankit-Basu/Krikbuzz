@@ -4,19 +4,18 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { ballChip, type Team } from '@shared/cricket'
 import Counter from '@/components/bits/Counter'
-import ShinyText from '@/components/bits/ShinyText'
 import { Skeleton } from '@/components/ui/skeleton'
 import { chipTone, ordinal, thisOver, useGameCard } from '@/lib/card'
 import { prefersReducedMotion } from '@/lib/device'
 import { useMatch } from '@/lib/store'
-import { cn } from '@/lib/utils'
+import { cn, inkOn } from '@/lib/utils'
 
 function TeamBadge({ team, size = 'md' }: { team: Team | undefined; size?: 'sm' | 'md' }) {
   if (!team) return null
   return (
     <span
-      className={cn('grid place-items-center rounded-xl font-display font-black tracking-wide text-white', size === 'md' ? 'size-12 text-lg' : 'size-8 text-xs')}
-      style={{ background: `linear-gradient(145deg, ${team.color}, color-mix(in oklch, ${team.color} 45%, black))`, boxShadow: `0 0 24px -6px ${team.color}` }}
+      className={cn('grid place-items-center rounded-md font-display font-black tracking-wide', size === 'md' ? 'size-12 text-lg' : 'size-8 text-xs')}
+      style={{ background: team.color, color: inkOn(team.color) }}
       aria-hidden
     >
       {team.code}
@@ -39,17 +38,15 @@ export function Scoreboard({ compact = false }: { compact?: boolean }) {
     () => {
       if (!highlight || !root.current || prefersReducedMotion()) return
       const color = highlight.kind === 'WICKET' ? 'var(--wicket)' : highlight.kind === 'SIX' ? 'var(--six)' : highlight.kind === 'FOUR' ? 'var(--four)' : 'var(--pitch)'
-      gsap.fromTo(root.current, { boxShadow: `0 0 0 2px ${color}, 0 0 60px -10px ${color}` }, { boxShadow: '0 0 0 1px transparent, 0 0 0 0 transparent', duration: 1.6, ease: 'power2.out' })
-      if (highlight.kind === 'SIX' || highlight.kind === 'WICKET') {
-        gsap.fromTo(root.current, { x: -6 }, { x: 0, duration: 0.5, ease: 'elastic.out(1.2, 0.3)' })
-      }
+      // a crisp coloured outline that fades, like a broadcast graphic flashing
+      gsap.fromTo(root.current, { boxShadow: `0 0 0 2px ${color}` }, { boxShadow: '0 0 0 2px transparent', duration: 1.4, ease: 'power2.out' })
     },
     { dependencies: [highlight?.id], scope: root },
   )
 
   if (!game || !card) {
     return (
-      <div className="glass rounded-3xl p-5" aria-busy="true" aria-label="Loading scoreboard">
+      <div className="panel rounded-3xl p-5" aria-busy="true" aria-label="Loading scoreboard">
         <Skeleton className="mb-4 h-6 w-48" />
         <Skeleton className="mb-3 h-16 w-64" />
         <Skeleton className="h-5 w-full" />
@@ -69,18 +66,14 @@ export function Scoreboard({ compact = false }: { compact?: boolean }) {
   const complete = game.status === 'complete' || !!last?.result
 
   return (
-    <section ref={root} aria-label="Scoreboard" className="glass relative overflow-hidden rounded-3xl">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full opacity-40 blur-3xl"
-        style={{ background: batting?.color }}
-      />
+    <section ref={root} aria-label="Scoreboard" className="panel relative overflow-hidden rounded-3xl">
+      <div aria-hidden className="h-1 w-full" style={{ background: batting?.color }} />
       <div className={cn('relative flex flex-col gap-4', compact ? 'p-4' : 'p-5 sm:p-6')}>
         {/* match line */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5 rounded-full bg-wicket/15 px-2 py-0.5 font-bold text-wicket">
             <span className="live-dot size-1.5 rounded-full bg-wicket" aria-hidden />
-            <ShinyText text={complete ? 'RESULT' : 'LIVE'} color="#ff6b6b" shineColor="#ffffff" speed={2.4} className="font-bold" />
+            {complete ? 'RESULT' : 'LIVE'}
           </span>
           <span className="font-medium text-foreground/80">
             {game.team1.name} <span className="text-muted-foreground">vs</span> {game.team2.name}

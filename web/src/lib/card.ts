@@ -26,9 +26,9 @@ export function thisOver(balls: Ball[]): Ball[] {
 export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]}`
 
 export function chipTone(b: Pick<Ball, 'runsBat' | 'extraType' | 'wicket'>) {
-  if (b.wicket) return 'bg-wicket text-white shadow-[0_0_16px_-2px_var(--wicket)]'
-  if (b.runsBat === 6) return 'bg-six text-black shadow-[0_0_16px_-2px_var(--six)]'
-  if (b.runsBat === 4) return 'bg-four text-black shadow-[0_0_16px_-2px_var(--four)]'
+  if (b.wicket) return 'bg-wicket text-white'
+  if (b.runsBat === 6) return 'bg-six text-black'
+  if (b.runsBat === 4) return 'bg-four text-black'
   if (b.extraType) return 'bg-transparent text-six ring-1 ring-six/60'
   if (b.runsBat === 0) return 'bg-white/8 text-muted-foreground'
   return 'bg-white/90 text-black'

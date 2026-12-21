@@ -1,8 +1,7 @@
-import { BadgeCheck, Ban, Bot, Loader2, Mic, MicOff, SendHorizonal, Sparkles, Volume2 } from 'lucide-react'
+import { BadgeCheck, Ban, Bot, Loader2, Mic, MicOff, SendHorizonal, Volume2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import DecryptedText from '@/components/bits/DecryptedText'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, ApiError, type AskResponse } from '@/lib/api'
@@ -20,7 +19,7 @@ interface Turn {
 
 const SOURCE = {
   rules: { icon: BadgeCheck, label: 'From match data', tone: 'text-primary bg-primary/12' },
-  llm: { icon: Sparkles, label: 'AI answer · numbers verified', tone: 'text-four bg-four/12' },
+  llm: { icon: Bot, label: 'AI answer · numbers verified', tone: 'text-four bg-four/12' },
   refusal: { icon: Ban, label: 'Not in the data', tone: 'text-six bg-six/12' },
 } as const
 
@@ -88,9 +87,9 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
   }
 
   return (
-    <section aria-labelledby="ask-title" className={cn('glass flex min-h-0 flex-col rounded-3xl', className)}>
-      <div className="flex items-center justify-between px-5 pt-4 pb-2">
-        <h2 id="ask-title" className="flex items-center gap-2 font-display text-xl font-extrabold tracking-wide uppercase">
+    <section aria-labelledby="ask-title" className={cn('panel flex min-h-0 flex-col rounded-3xl', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-5 pt-4 pb-2">
+        <h2 id="ask-title" className="flex items-center gap-2 text-base font-semibold tracking-tight whitespace-nowrap">
           <Bot className="size-4 text-primary" aria-hidden /> Ask the match
         </h2>
         <span className="text-[11px] text-muted-foreground">Answers only from live data</span>
@@ -116,7 +115,7 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
                 return (
                   <motion.li key={t.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-1.5">
                     <span className="self-end rounded-2xl rounded-br-md bg-white/8 px-3 py-1.5 text-sm">{t.q}</span>
-                    <div className="max-w-[95%] rounded-2xl rounded-bl-md bg-gradient-to-br from-primary/10 to-white/3 px-3 py-2.5 ring-1 ring-white/8">
+                    <div className="max-w-[95%] rounded-xl rounded-bl-sm bg-white/5 px-3 py-2.5 ring-1 ring-border">
                       {t.error ? (
                         <p className="text-sm text-wicket" role="alert">
                           {t.error}{' '}
@@ -130,13 +129,7 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
                         </span>
                       ) : (
                         <>
-                          <p className="text-sm leading-relaxed">
-                            {prefersReducedMotion() ? (
-                              t.a.answer
-                            ) : (
-                              <DecryptedText text={t.a.answer} speed={18} maxIterations={6} sequential revealDirection="start" animateOn="view" className="text-foreground" encryptedClassName="text-primary/60" />
-                            )}
-                          </p>
+                          <p className="text-sm leading-relaxed text-foreground">{t.a.answer}</p>
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             {src && (
                               <span className={cn('flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', src.tone)}>

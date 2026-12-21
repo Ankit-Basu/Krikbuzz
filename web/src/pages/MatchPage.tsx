@@ -95,7 +95,7 @@ export function MatchPage() {
           </div>
         ) : (
           <div className="mx-auto flex max-w-2xl flex-col gap-3">
-            <div className={cn('-mx-3 px-3 pt-1 pb-1', tab !== 'live' && 'sticky top-14 z-30 backdrop-blur-md')}>
+            <div className={cn('-mx-3 px-3 pt-1 pb-1', tab !== 'live' && 'sticky top-14 z-30 bg-background')}>
               <ErrorBoundary label="Scoreboard"><Scoreboard compact={tab !== 'live'} /></ErrorBoundary>
             </div>
             <ErrorBoundary key={tab} label="This tab">
@@ -117,7 +117,7 @@ export function MatchPage() {
       </main>
 
       {!desktop && (
-        <nav aria-label="Match sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/8 bg-background/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
+        <nav aria-label="Match sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
           <div role="tablist" className="mx-auto grid max-w-2xl grid-cols-5">
             {TABS.map((t) => (
               <button
@@ -132,7 +132,7 @@ export function MatchPage() {
                 }}
                 className={cn('relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors', tab === t.id ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}
               >
-                {tab === t.id && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary shadow-[0_0_12px_var(--pitch)]" aria-hidden />}
+                {tab === t.id && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary" aria-hidden />}
                 <t.icon className="size-5" aria-hidden />
                 {t.label}
               </button>

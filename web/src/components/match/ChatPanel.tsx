@@ -81,9 +81,9 @@ export function ChatPanel({ matchId, className }: { matchId: string; className?:
   }
 
   return (
-    <section aria-labelledby="chat-title" className={cn('glass flex min-h-0 flex-col rounded-3xl', className)}>
+    <section aria-labelledby="chat-title" className={cn('panel flex min-h-0 flex-col rounded-3xl', className)}>
       <div className="flex items-center justify-between px-5 pt-4 pb-2">
-        <h2 id="chat-title" className="flex items-center gap-2 font-display text-xl font-extrabold tracking-wide uppercase">
+        <h2 id="chat-title" className="flex items-center gap-2 text-base font-semibold tracking-tight">
           <MessageCircle className="size-4 text-four" aria-hidden /> Fan chat
         </h2>
         <span className="flex items-center gap-1 text-[11px] text-muted-foreground" title="Messages are checked by AI moderation">

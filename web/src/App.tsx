@@ -1,6 +1,5 @@
 import { Link, Route, Routes } from 'react-router'
 import { AuthDialog } from '@/components/AuthDialog'
-import { Background } from '@/components/layout/Background'
 import { Header } from '@/components/layout/Header'
 import { Button } from '@/components/ui/button'
 import { HomePage } from '@/pages/HomePage'
@@ -27,7 +26,6 @@ function NotFound() {
 export default function App() {
   return (
     <>
-      <Background />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/match/:id" element={<MatchPage />} />

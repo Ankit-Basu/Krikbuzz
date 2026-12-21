@@ -12,8 +12,6 @@
     --color-six: var(--six);
     --color-wicket: var(--wicket);
     --color-pitch: var(--pitch);
-    --color-glass: var(--glass);
-    --color-glass-border: var(--glass-border);
     --radius: 0.35rem;
     --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
     --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -79,31 +77,32 @@
 }
 
 /*
- * "Floodlight" theme: built on the tweakcn Graphite preset (installed via
- * `npx shadcn add https://tweakcn.com/r/themes/graphite.json`) and re-tuned for a night match:
- * pitch-lime primary (floodlit outfield), cricket-ball red for wickets, boundary cyan, six gold.
+ * "Broadcast" theme: built on the tweakcn Graphite preset (installed via
+ * `npx shadcn add https://tweakcn.com/r/themes/graphite.json`) and re-tuned like a TV score graphic:
+ * flat near-black surfaces, hairline borders, no blur or glow, so data stays crisp.
+ * Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold.
  * Paste these variables into tweakcn.com to keep editing the theme visually.
  */
 :root,
 .dark {
     color-scheme: dark;
-    --background: oklch(0.145 0.014 255);
-    --foreground: oklch(0.965 0.005 250);
-    --card: oklch(0.19 0.016 255);
-    --card-foreground: oklch(0.965 0.005 250);
-    --popover: oklch(0.2 0.018 255);
-    --popover-foreground: oklch(0.965 0.005 250);
+    --background: oklch(0.14 0.005 260);
+    --foreground: oklch(0.97 0.003 260);
+    --card: oklch(0.185 0.006 260);
+    --card-foreground: oklch(0.97 0.003 260);
+    --popover: oklch(0.2 0.007 260);
+    --popover-foreground: oklch(0.97 0.003 260);
     --primary: oklch(0.91 0.2 126);
     --primary-foreground: oklch(0.18 0.03 130);
-    --secondary: oklch(0.26 0.018 255);
-    --secondary-foreground: oklch(0.95 0.005 250);
-    --muted: oklch(0.24 0.016 255);
-    --muted-foreground: oklch(0.72 0.02 255);
-    --accent: oklch(0.29 0.03 255);
-    --accent-foreground: oklch(0.97 0.005 250);
+    --secondary: oklch(0.245 0.008 260);
+    --secondary-foreground: oklch(0.95 0.004 260);
+    --muted: oklch(0.225 0.007 260);
+    --muted-foreground: oklch(0.71 0.012 260);
+    --accent: oklch(0.27 0.01 260);
+    --accent-foreground: oklch(0.97 0.003 260);
     --destructive: oklch(0.64 0.22 25);
     --destructive-foreground: oklch(0.99 0 0);
-    --border: oklch(1 0 0 / 0.09);
+    --border: oklch(1 0 0 / 0.085);
     --input: oklch(1 0 0 / 0.12);
     --ring: oklch(0.91 0.2 126);
     --chart-1: oklch(0.91 0.2 126);
@@ -111,38 +110,36 @@
     --chart-3: oklch(0.84 0.16 85);
     --chart-4: oklch(0.64 0.22 25);
     --chart-5: oklch(0.7 0.15 300);
-    --radius: 0.9rem;
-    --sidebar: oklch(0.17 0.015 255);
-    --sidebar-foreground: oklch(0.95 0.005 250);
+    --radius: 0.5rem;
+    --sidebar: oklch(0.185 0.006 260);
+    --sidebar-foreground: oklch(0.95 0.004 260);
     --sidebar-primary: oklch(0.91 0.2 126);
     --sidebar-primary-foreground: oklch(0.18 0.03 130);
-    --sidebar-accent: oklch(0.29 0.03 255);
-    --sidebar-accent-foreground: oklch(0.97 0.005 250);
-    --sidebar-border: oklch(1 0 0 / 0.09);
+    --sidebar-accent: oklch(0.27 0.01 260);
+    --sidebar-accent-foreground: oklch(0.97 0.003 260);
+    --sidebar-border: oklch(1 0 0 / 0.085);
     --sidebar-ring: oklch(0.91 0.2 126);
     /* broadcast palette */
     --pitch: oklch(0.91 0.2 126);
     --four: oklch(0.82 0.13 210);
     --six: oklch(0.84 0.16 85);
     --wicket: oklch(0.64 0.22 25);
-    --glass: oklch(1 0 0 / 0.045);
-    --glass-border: oklch(1 0 0 / 0.1);
-    --shadow-color: hsl(220 60% 2% / 0.5);
+    --shadow-color: hsl(230 20% 2% / 0.5);
     --shadow-opacity: 0.35;
-    --shadow-blur: 24px;
+    --shadow-blur: 8px;
     --shadow-spread: 0px;
     --shadow-offset-x: 0px;
-    --shadow-offset-y: 8px;
+    --shadow-offset-y: 2px;
     --letter-spacing: 0em;
     --spacing: 0.25rem;
-    --shadow-2xs: 0px 1px 2px 0px hsl(220 60% 2% / 0.3);
-    --shadow-xs: 0px 1px 3px 0px hsl(220 60% 2% / 0.35);
-    --shadow-sm: 0px 4px 12px -2px hsl(220 60% 2% / 0.45);
-    --shadow: 0px 6px 18px -4px hsl(220 60% 2% / 0.5);
-    --shadow-md: 0px 8px 24px -6px hsl(220 60% 2% / 0.55);
-    --shadow-lg: 0px 12px 32px -8px hsl(220 60% 2% / 0.6);
-    --shadow-xl: 0px 18px 48px -12px hsl(220 60% 2% / 0.65);
-    --shadow-2xl: 0px 24px 64px -16px hsl(220 60% 2% / 0.75);
+    --shadow-2xs: 0px 1px 1px 0px hsl(230 20% 2% / 0.3);
+    --shadow-xs: 0px 1px 2px 0px hsl(230 20% 2% / 0.35);
+    --shadow-sm: 0px 1px 3px 0px hsl(230 20% 2% / 0.4);
+    --shadow: 0px 2px 6px -1px hsl(230 20% 2% / 0.45);
+    --shadow-md: 0px 4px 10px -2px hsl(230 20% 2% / 0.5);
+    --shadow-lg: 0px 8px 20px -6px hsl(230 20% 2% / 0.55);
+    --shadow-xl: 0px 12px 28px -8px hsl(230 20% 2% / 0.6);
+    --shadow-2xl: 0px 18px 40px -12px hsl(230 20% 2% / 0.7);
     --tracking-normal: 0em;
 }
 
@@ -172,14 +169,13 @@
 }
 
 @layer components {
-  .glass {
-    background: linear-gradient(180deg, oklch(1 0 0 / 0.07), oklch(1 0 0 / 0.025));
-    border: 1px solid var(--glass-border);
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  /* Solid card surface: flat fill + hairline border. No blur, no glow. */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
     box-shadow:
-      inset 0 1px 0 oklch(1 0 0 / 0.08),
-      var(--shadow-lg);
+      inset 0 1px 0 oklch(1 0 0 / 0.04),
+      var(--shadow-sm);
   }
   .font-display {
     font-family: var(--font-display);
@@ -191,13 +187,6 @@
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: oklch(1 0 0 / 0.15) transparent;
-  }
-  .pitch-grid {
-    background-image:
-      linear-gradient(oklch(1 0 0 / 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, oklch(1 0 0 / 0.035) 1px, transparent 1px);
-    background-size: 44px 44px;
-    mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
   }
   .sr-only-focusable:not(:focus) {
     position: absolute;

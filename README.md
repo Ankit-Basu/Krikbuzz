@@ -40,7 +40,7 @@ Krikbuzz Live streams an always-live simulated T20 match (`demo`, one ball every
 | Admin (can call `/simulate`, opens the admin panel) | `admin@krikbuzz.live` | `KrikAdmin@2026` | `admin12345` |
 | Fan | `fan@krikbuzz.live` | `KrikFan@2026` | `fanpass123` |
 
-Or tap **Join the crowd → Quick guest pass** for a one-tap fan account (handy in an incognito window).
+Or tap **Sign in → Quick guest pass** for a one-tap fan account (handy in an incognito window).
 
 These are demo-only accounts. Admin controls can't break the always-live match: a pause lasts at most 5 minutes and then play resumes on its own.
 
@@ -137,9 +137,9 @@ Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon
 | In-product commentary, Ask, moderation, summaries | **Groq** `openai/gpt-oss-20b` (commentary, moderation) and `openai/gpt-oss-120b` (Ask, summaries), reasoning effort low, keys rotated | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies and a mock provider to prove invented numbers are rejected and 429s fail over to the next key. Verified live: per-over commentary, long-tail Ask, LLM moderation blocking regional hate the rules missed |
 | UI building blocks | shadcn/ui, tweakcn (Graphite theme), ReactBits | Installed via the shadcn registry CLI, then themed and adapted |
 
-## Design: "Floodlight"
+## Design: "Broadcast"
 
-A night-match broadcast look. **Dark Industrial** surfaces in a **Bento Grid** with **Liquid-Glass** cards, under WebGL floodlight rays (ReactBits `LightRays`) and broadcast film grain. Big moments switch to **Typographic Maximalism**: full-screen GSAP timelines for SIX and WICKET, and a lower-third for FOUR. Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold; Big Shoulders Display, Inter and JetBrains Mono, all self-hosted for offline use. Theme tokens started from the tweakcn **Graphite** preset and can be pasted back into tweakcn.com to keep editing.
+Styled like a TV score graphic: flat near-black surfaces, hairline borders, and no blur, glow or grain, so the numbers stay crisp. The home page leads with the live match itself rather than a slogan. Panel headings are plain sentence case; the condensed display face is kept for scores. AI-written text carries a small "AI" tag instead of sparkle icons, and appears without typewriter effects. Big moments switch to **Typographic Maximalism**: full-screen GSAP timelines for SIX and WICKET, and a lower-third for FOUR. Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold; Big Shoulders Display, Inter and JetBrains Mono, all self-hosted for offline use. Theme tokens started from the tweakcn **Graphite** preset and can be pasted back into tweakcn.com to keep editing.
 
 ## Project structure
 

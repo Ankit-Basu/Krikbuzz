@@ -30,8 +30,8 @@ export function Leaderboard({ matchId, className }: { matchId: string; className
   const meInTop = me && rows.some((r) => r.userId === me.userId)
 
   return (
-    <section aria-labelledby="lb-title" className={cn('glass rounded-3xl p-5', className)}>
-      <h2 id="lb-title" className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold tracking-wide uppercase">
+    <section aria-labelledby="lb-title" className={cn('panel rounded-3xl p-5', className)}>
+      <h2 id="lb-title" className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight">
         <Trophy className="size-4 text-six" aria-hidden /> Leaderboard
       </h2>
       {rows.length === 0 ? (

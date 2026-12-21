@@ -12,6 +12,8 @@ export interface InningsSummary {
   source: 'ai' | 'template';
 }
 
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /** Three data-derived highlights: best batter, best bowler, and the turning-point over. */
 export function deterministicSummary(f: MatchFacts, inn: InningsFacts): Omit<InningsSummary, 'matchId' | 'game' | 'source' | 'innings'> {
   const batters = inn.batting.filter((b) => b.balls > 0).sort((a, b) => b.runs - a.runs || a.balls - b.balls);
@@ -24,7 +26,7 @@ export function deterministicSummary(f: MatchFacts, inn: InningsFacts): Omit<Inn
   if (topBat) {
     highlights.push({
       title: `${topBat.name} leads the way`,
-      detail: `${topBat.runs} off ${topBat.balls} balls with ${topBat.fours} fours and ${topBat.sixes} sixes (SR ${topBat.strikeRate}).`,
+      detail: `${topBat.runs} off ${count(topBat.balls, 'ball', 'balls')} with ${count(topBat.fours, 'four', 'fours')} and ${count(topBat.sixes, 'six', 'sixes')} (SR ${topBat.strikeRate}).`,
     });
   }
   if (topBowl) {
@@ -40,7 +42,7 @@ export function deterministicSummary(f: MatchFacts, inn: InningsFacts): Omit<Inn
     });
   }
   while (highlights.length < 3) {
-    highlights.push({ title: 'Boundaries', detail: `${inn.fours} fours and ${inn.sixes} sixes in the innings, ${inn.extras.total} extras conceded.` });
+    highlights.push({ title: 'Boundaries', detail: `${count(inn.fours, 'four', 'fours')} and ${count(inn.sixes, 'six', 'sixes')} in the innings, ${count(inn.extras.total, 'extra', 'extras')} conceded.` });
   }
   const headline = `${inn.battingTeam} ${inn.runs}/${inn.wickets} (${inn.overs} ov)`;
   let summary = `${inn.battingTeam} finished on ${inn.runs}/${inn.wickets} in ${inn.overs} overs at a run rate of ${inn.runRate.toFixed(2)}.`;

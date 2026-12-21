@@ -1,6 +1,5 @@
-import { LogOut, Radio, Shield, UserRound } from 'lucide-react'
+import { LogOut, Shield, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
-import GradientText from '@/components/bits/GradientText'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,15 +18,11 @@ import type { ReactNode } from 'react'
 export function Logo({ className }: { className?: string }) {
   return (
     <Link to="/" className={cn('group flex items-center gap-2 rounded-lg', className)} aria-label="Krikbuzz Live home">
-      <span className="relative grid size-8 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,oklch(0.75_0.2_25),oklch(0.45_0.2_25))] shadow-[0_0_20px_-2px_oklch(0.64_0.22_25/0.7)] transition-transform group-hover:rotate-45">
+      <span className="relative grid size-7 place-items-center rounded-full bg-wicket transition-transform group-hover:rotate-45">
         <span className="absolute inset-x-1 top-1/2 h-px -translate-y-1/2 rotate-[-25deg] border-t border-dashed border-white/70" />
       </span>
-      <span className="font-display text-2xl leading-none font-extrabold tracking-wide uppercase max-[360px]:hidden">
-        <GradientText colors={['#f4f7ee', '#d7ff5e', '#f4f7ee']} animationSpeed={6} className="!m-0 font-display">
-          Krikbuzz
-        </GradientText>
-      </span>
-      <span className="rounded-md bg-primary px-1.5 py-0.5 font-display text-sm leading-none font-black tracking-wider text-primary-foreground uppercase">Live</span>
+      <span className="font-display text-2xl leading-none font-extrabold tracking-wide uppercase max-[360px]:hidden">Krikbuzz</span>
+      <span className="rounded bg-primary px-1.5 py-0.5 font-display text-sm leading-none font-black tracking-wider text-primary-foreground uppercase">Live</span>
     </Link>
   )
 }
@@ -35,7 +30,7 @@ export function Logo({ className }: { className?: string }) {
 export function Header({ children }: { children?: ReactNode }) {
   const { user, logout, openDialog } = useAuth()
   return (
-    <header className="sticky top-0 z-40 border-b border-white/5 bg-background/55 backdrop-blur-xl supports-[backdrop-filter]:bg-background/40">
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
       <a href="#main" className="sr-only-focusable absolute left-2 top-2 z-50 rounded bg-primary px-3 py-2 text-primary-foreground">
         Skip to content
       </a>
@@ -67,9 +62,8 @@ export function Header({ children }: { children?: ReactNode }) {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button size="sm" onClick={() => openDialog()} className="rounded-full font-semibold" aria-label="Join the crowd: sign in or get a guest pass">
-              <Radio className="size-4" /> <span className="hidden sm:inline">Join the crowd</span>
-              <span className="sm:hidden">Join</span>
+            <Button size="sm" onClick={() => openDialog()} className="font-semibold" aria-label="Sign in or get a guest pass">
+              <UserRound className="size-4" /> Sign in
             </Button>
           )}
         </div>

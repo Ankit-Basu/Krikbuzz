@@ -4,7 +4,16 @@ import { checkGrounded, factNumbers, mentionsUnknownPlayer } from './guardrails.
 import { parseJsonObject, type Llm } from './llm.js';
 
 const ALL_PLAYERS = TEAMS.flatMap((t) => t.players.map((p) => p.name));
-const surname = (n: string) => n.split(' ').slice(-1)[0]!;
+/** Everything after the first name, so "Ryan du Toit" is "du Toit", not "Toit". */
+const surname = (n: string) => {
+  const parts = n.trim().split(/\s+/);
+  return parts.length > 1 ? parts.slice(1).join(' ') : n;
+};
+/** "du Toit" starts a sentence as "Du Toit". */
+const capitaliseStarts = (line: string) => line.replace(/(^|(?<!\.)[.!?]\s+)([a-z])/g, (_m, pre: string, ch: string) => pre + ch.toUpperCase());
+
+/** Hype words that make a line read like generated filler; a line using them falls back to the template. */
+const HYPE = /\b(wow|incredible|unbelievable|masterclass|sensational|electrifying|breathtaking|spectacular|jaw-dropping|stunning)\b/i;
 
 /** The ONLY facts the commentator sees: this delivery and the score after it. */
 export function ballFacts(b: Ball) {
@@ -27,14 +36,16 @@ export function ballFacts(b: Ball) {
   };
 }
 
-const SYSTEM = `You are an energetic Indian TV cricket commentator.
+const SYSTEM = `You are a TV cricket commentator calling ball by ball for Indian viewers.
 Write exactly ONE line of live commentary (max 22 words) for the delivery in the JSON.
 Rules:
 - Use ONLY facts in the JSON. Never invent statistics, records, speeds, distances, history or player details.
 - Any number you write must appear in the JSON. Prefer no numbers at all except the score.
-- Mention only the batter, non-striker, bowler or fielder named in the JSON.
+- Mention only the batter, non-striker, bowler or fielder named in the JSON, by surname (everything after the first name, e.g. "du Toit").
 - Roles matter: the bowler bowls, the batter bats (scores runs or gets out). Never say a batter bowled.
-- No hashtags, no emojis, no quotes, no line breaks.`;
+- Sound like a real broadcaster: plain, specific, varied. No hype words (wow, incredible, unbelievable, masterclass, sensational).
+- Save excitement for wickets, fours and sixes; at most one exclamation mark. Dot balls and singles stay calm.
+- No hashtags, emojis, quotes, em dashes or line breaks.`;
 
 /** Deterministic, always-grounded fallback commentary (used when the LLM is off, slow or rate limited). */
 export function templateCommentary(b: Ball): string {
@@ -72,13 +83,17 @@ export function templateCommentary(b: Ball): string {
   }
   if (b.events.includes('MATCH_END') && b.result) line += ` ${b.result}!`;
   else if (b.events.includes('INNINGS_END')) line += ` That ends the innings at ${b.score.runs}/${b.score.wickets}.`;
-  return line;
+  return capitaliseStarts(line);
 }
 
 /** Validate a model line: single line, short, numbers grounded, no invented players. */
 export function validateCommentary(text: string, b: Ball): string | null {
-  const line = text.replace(/^["'\s]+|["'\s]+$/g, '').split('\n')[0]!.trim();
-  if (!line || line.length > 220) return null;
+  const line = text
+    .replace(/^["'\s]+|["'\s]+$/g, '')
+    .split('\n')[0]!
+    .replace(/\s*[\u2014\u2013]\s*/g, ', ') // em/en dashes read as generated text
+    .trim();
+  if (!line || line.length > 220 || HYPE.test(line)) return null;
   const facts = ballFacts(b);
   if (!checkGrounded(line, factNumbers(facts)).ok) return null;
   const named = [b.batter, b.bowler, b.nonStriker, b.wicket?.fielder, b.wicket?.playerOut].filter(Boolean) as string[];

@@ -21,7 +21,7 @@ export function Scorecard({ className }: { className?: string }) {
 
   if (!card) {
     return (
-      <section className={cn('glass rounded-3xl p-5', className)} aria-busy="true">
+      <section className={cn('panel rounded-3xl p-5', className)} aria-busy="true">
         <Skeleton className="mb-3 h-6 w-40" />
         <Skeleton className="h-48 w-full" />
       </section>
@@ -29,8 +29,8 @@ export function Scorecard({ className }: { className?: string }) {
   }
 
   return (
-    <section aria-labelledby="card-title" className={cn('glass rounded-3xl p-5', className)}>
-      <h2 id="card-title" className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold tracking-wide uppercase">
+    <section aria-labelledby="card-title" className={cn('panel rounded-3xl p-5', className)}>
+      <h2 id="card-title" className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight">
         <ClipboardList className="size-4 text-four" aria-hidden /> Scorecard
       </h2>
       <Tabs value={tab ?? String(liveInnings)} onValueChange={setTab}>

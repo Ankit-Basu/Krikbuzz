@@ -47,7 +47,7 @@ export function EventOverlay() {
           .to(q('.word, .sub'), { xPercent: 60, opacity: 0, duration: 0.35, ease: 'power3.in' }, '<')
       } else if (shown.kind === 'SIX') {
         tl.fromTo(q('.dim'), { opacity: 0 }, { opacity: 1, duration: 0.2 })
-          .fromTo(q('.word'), { scale: 2.8, filter: 'blur(24px)', opacity: 0 }, { scale: 1, filter: 'blur(0px)', opacity: 1, duration: 0.55, ease: 'expo.out' }, '<')
+          .fromTo(q('.word'), { scale: 2.2, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'expo.out' }, '<')
           .fromTo(q('.burst-ring'), { scale: 0.2, opacity: 0.9 }, { scale: 3.2, opacity: 0, duration: 1.1, stagger: 0.12, ease: 'power2.out' }, '<0.1')
           .fromTo(
             q('.spark'),
@@ -126,7 +126,7 @@ export function EventOverlay() {
 
       {shown.kind === 'SIX' && (
         <>
-          <div className="dim absolute inset-0 bg-[radial-gradient(circle,oklch(0.2_0.05_85/0.55),oklch(0.1_0.01_255/0.85))]" />
+          <div className="dim absolute inset-0 bg-background/85" />
           {[0, 1, 2].map((i) => (
             <div key={i} className="burst-ring absolute size-[40vmin] rounded-full border-4" style={{ borderColor: c.color }} />
           ))}
@@ -134,7 +134,7 @@ export function EventOverlay() {
             <span key={i} className="spark absolute h-2 w-5 rounded-full" style={{ background: i % 3 ? c.color : '#fff' }} />
           ))}
           <div className="relative flex flex-col items-center">
-            <div className="word font-display text-[42vmin] leading-[0.8] font-black drop-shadow-[0_0_40px_var(--six)]" style={{ color: c.color }}>
+            <div className="word font-display text-[42vmin] leading-[0.8] font-black" style={{ color: c.color }}>
               {c.word}
             </div>
             <div className="sub font-display text-[5vmin] font-bold tracking-widest text-white uppercase">{sub}</div>
@@ -159,7 +159,7 @@ export function EventOverlay() {
       )}
 
       {(shown.kind === 'FIFTY' || shown.kind === 'HUNDRED' || shown.kind === 'INNINGS_END' || shown.kind === 'MATCH_END') && (
-        <div className="card glass flex max-w-[90vw] flex-col items-center rounded-3xl px-8 py-6 text-center" style={{ boxShadow: `0 0 80px -20px ${c.color}` }}>
+        <div className="card panel flex max-w-[90vw] flex-col items-center rounded-2xl border-t-4 px-8 py-6 text-center" style={{ borderTopColor: c.color }}>
           <div className="flex font-display text-[12vmin] leading-none font-black" style={{ color: c.color }}>
             {chars.map((ch, i) => (
               <span key={i} className="char inline-block whitespace-pre">

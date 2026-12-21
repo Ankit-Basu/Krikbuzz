@@ -1,4 +1,4 @@
-import { Loader2, Sparkles, Ticket } from 'lucide-react'
+import { Loader2, Ticket } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -59,9 +59,9 @@ export function AuthDialog() {
 
   return (
     <Dialog open={dialogOpen} onOpenChange={(o) => !o && closeDialog()}>
-      <DialogContent className="glass border-white/10 sm:max-w-md">
+      <DialogContent className="panel border-white/10 sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-display text-3xl font-extrabold tracking-wide uppercase">Join the crowd</DialogTitle>
+          <DialogTitle className="text-xl font-semibold tracking-tight">Join the match</DialogTitle>
           <DialogDescription>{dialogReason ?? 'Predict overs, climb the leaderboard and chat with fans in real time.'}</DialogDescription>
         </DialogHeader>
 
@@ -108,7 +108,7 @@ export function AuthDialog() {
                   </p>
                 )}
                 <Button type="submit" className="h-11 gap-2 font-semibold" disabled={busy !== null}>
-                  {busy === 'form' ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                  {busy === 'form' && <Loader2 className="size-4 animate-spin" />}
                   {m === 'signup' ? 'Create account' : 'Sign in'}
                 </Button>
               </form>
