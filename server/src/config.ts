@@ -63,6 +63,8 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     jwtTtl: env.JWT_TTL ?? '7d',
     adminEmail: (env.ADMIN_EMAIL ?? 'admin@krikbuzz.live').toLowerCase(),
     adminPassword: env.ADMIN_PASSWORD ?? (production ? '' : 'admin12345'),
+    demoFanEmail: (env.DEMO_FAN_EMAIL ?? 'fan@krikbuzz.live').toLowerCase(),
+    demoFanPassword: env.DEMO_FAN_PASSWORD ?? (production ? '' : 'fanpass123'),
     corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     simulatorEnabled: bool(env.SIMULATOR_ENABLED, true),
     demoMatchId: env.DEMO_MATCH_ID ?? 'demo',
@@ -102,6 +104,8 @@ export interface Config {
   jwtTtl: string;
   adminEmail: string;
   adminPassword: string;
+  demoFanEmail: string;
+  demoFanPassword: string;
   corsOrigins: string[];
   simulatorEnabled: boolean;
   demoMatchId: string;

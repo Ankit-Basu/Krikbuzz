@@ -30,21 +30,29 @@ const DUMMY_HASH = bcrypt.hashSync(randomUUID(), 10);
 export class AuthService {
   constructor(
     private db: Db,
-    private cfg: Pick<Config, 'jwtSecret' | 'jwtTtl' | 'adminEmail' | 'adminPassword'>,
+    private cfg: Pick<Config, 'jwtSecret' | 'jwtTtl' | 'adminEmail' | 'adminPassword' | 'demoFanEmail' | 'demoFanPassword'>,
   ) {}
 
   /** Seed / refresh the admin account from env so roles are enforced from the database, not the client. */
   async ensureAdmin() {
-    if (!this.cfg.adminPassword) {
+    if (this.cfg.adminPassword) {
+      const hash = await bcrypt.hash(this.cfg.adminPassword, 10);
+      await this.db.query(
+        `INSERT INTO users (id, email, name, password_hash, role) VALUES ($1, $2, 'Match Admin', $3, 'admin')
+         ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash`,
+        [randomUUID(), this.cfg.adminEmail, hash],
+      );
+    } else {
       log.warn('[auth] ADMIN_PASSWORD not set: no admin account seeded');
-      return;
     }
-    const hash = await bcrypt.hash(this.cfg.adminPassword, 10);
-    await this.db.query(
-      `INSERT INTO users (id, email, name, password_hash, role) VALUES ($1, $2, 'Match Admin', $3, 'admin')
-       ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash`,
-      [randomUUID(), this.cfg.adminEmail, hash],
-    );
+    // optional shared test login for reviewers (role fan)
+    if (this.cfg.demoFanPassword) {
+      await this.db.query(
+        `INSERT INTO users (id, email, name, password_hash, role) VALUES ($1, $2, 'Demo Fan', $3, 'fan')
+         ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
+        [randomUUID(), this.cfg.demoFanEmail, await bcrypt.hash(this.cfg.demoFanPassword, 10)],
+      );
+    }
   }
 
   async signup(email: string, password: string, name: string): Promise<{ token: string; user: User }> {
