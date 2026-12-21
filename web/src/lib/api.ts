@@ -1,6 +1,17 @@
 import type { Ball, Bucket, Team } from '@shared/cricket'
 import { useAuth } from './auth'
 
+/**
+ * Empty = same origin (the Render service serves the web app itself). Set VITE_API_ORIGIN when the
+ * web app is hosted elsewhere (e.g. Vercel) and the API + WebSocket stay on Render.
+ */
+export const API_ORIGIN = String(import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/$/, '')
+
+export function wsUrl(path: string) {
+  const base = API_ORIGIN ? new URL(API_ORIGIN) : new URL(location.href)
+  return `${base.protocol === 'https:' ? 'wss' : 'ws'}://${base.host}${path}`
+}
+
 export class ApiError extends Error {
   status: number
   code: string
@@ -17,7 +28,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const token = useAuth.getState().token
   let res: Response
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_ORIGIN}/api${path}`, {
       method: init.method ?? (init.body ? 'POST' : 'GET'),
       headers: {
         ...(init.body ? { 'content-type': 'application/json' } : {}),

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { Ball } from '@shared/cricket'
-import { api, type ChatMessage, type InningsSummary, type LeaderRow, type OverResult, type Snapshot } from './api'
+import { api, wsUrl, type ChatMessage, type InningsSummary, type LeaderRow, type OverResult, type Snapshot } from './api'
 import { loadCachedSnapshot, saveSnapshot } from './offline'
 import { useMatch } from './store'
 
@@ -51,6 +51,11 @@ export function useMatchSocket(matchId: string) {
       try {
         const from = useMatch.getState().lastSeq
         const { balls } = await api<{ balls: Ball[] }>(`/matches/${matchId}/balls?since=${from}`)
+        if (balls.length && balls[0]!.seq > from + 1) {
+          // the server pruned that old history (retention): jump to the current game's snapshot
+          await fetchSnapshot(matchId)
+          return
+        }
         useMatch.getState().applyBalls(balls, { replay: true })
       } catch {
         /* the reconnect path will catch up */
@@ -109,9 +114,8 @@ export function useMatchSocket(matchId: string) {
     const connect = () => {
       if (disposed) return
       const since = useMatch.getState().lastSeq
-      const proto = location.protocol === 'https:' ? 'wss' : 'ws'
       useMatch.getState().set({ conn: retry === 0 ? 'connecting' : 'reconnecting' })
-      ws = new WebSocket(`${proto}://${location.host}/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`)
+      ws = new WebSocket(wsUrl(`/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`))
       ws.onopen = () => {
         retry = 0
         useMatch.getState().set({ conn: 'live' })
