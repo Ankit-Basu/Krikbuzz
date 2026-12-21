@@ -21,7 +21,7 @@ Krikbuzz Live streams an always-live simulated T20 match (`demo`, one ball every
 |---|---|---|---|
 | M1 | Sign up / log in, roles `fan` & `admin` enforced on the server | ✅ | `server/src/services/auth.ts`, `requireAdmin` in `server/src/http/app.ts` |
 | M2 | Every delivery stored with `seq`; runs, wickets, overs (legal balls only), run rate correct to the ball | ✅ | `server/src/sim/engine.ts`, `shared/cricket.ts` |
-| M3 | WebSocket fan-out < 1 s; reconnect with `since` gets every missed ball, in order, before live ones | ✅ 50 clients: p99 **10 ms**, 0 missing / duplicate / out-of-order | `server/src/hub/hub.ts`, `scripts/load-test.mjs` |
+| M3 | WebSocket fan-out < 1 s; reconnect with `since` gets every missed ball, in order, before live ones | ✅ 50 clients on the live link: p50 **64 ms**, p99 **157 ms**, 0 missing / duplicate / out-of-order | `server/src/hub/hub.ts`, `scripts/load-test.mjs` |
 | M4 | Predict next over (0-5 / 6-10 / 11+), locked when the over starts, one per fan per over, 10 / 3 scoring, live leaderboard | ✅ | `server/src/services/predictions.ts` |
 | M5 | Realtime chat, 5 msgs / 10 s rate limit (429), AI moderation (422) | ✅ | `server/src/services/chat.ts`, `server/src/ai/moderation.ts` |
 | M6a | One line of AI commentary per ball, from that ball's data only, never blocking the feed | ✅ instant grounded line per ball, upgraded by AI (one call per over, within quota) | `server/src/ai/commentary.ts` |
@@ -112,7 +112,8 @@ npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 - **Contract tests** (`server/test/api.test.ts`) hit the exact endpoints above on a real in-memory Postgres (PGlite): auth and roles, `since` replay, scoreboard maths, prediction lock, duplicate and scoring, chat 422/429, Ask grounding and refusal, admin-only simulate.
 - **WebSocket tests** (`server/test/ws.test.ts`): fan-out order, reconnect replay from the ring and from the DB, balls bowled *during* a replay (queued + de-duplicated), bad input rejection.
 - **Engine tests** play full seeded games and assert cricket invariants (legal-ball overs, 6 legal balls per over, bowler quotas, no consecutive overs, totals = runs + extras, restart rebuild is identical).
-- **Load test** (local, 50 clients, 20 s): p50 4 ms · p95 8 ms · p99 10 ms · max 11 ms; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence.
+- **Load test, live** (Render free tier in Singapore, 50 clients from India, 30 s, 597 deliveries): p50 64 ms · p95 74 ms · p99 157 ms · max 302 ms, none over 1 s; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence. Latency is end to end (network included), with the client clock corrected to the server's (offset from `/api/status` `serverTime`, ±49 ms).
+- **Load test, local** (50 clients, 20 s): p50 4 ms · p95 8 ms · p99 10 ms · max 11 ms, same zero counts.
 
 ## Deploy (Render + Supabase, free)
 
