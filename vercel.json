@@ -6,6 +6,7 @@
   "outputDirectory": "web/dist",
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://krikbuzz-live-b6if.onrender.com/api/:path*" },
+    { "source": "/ws", "destination": "https://krikbuzz-live-b6if.onrender.com/ws" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
