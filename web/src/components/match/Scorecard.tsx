@@ -1,15 +1,25 @@
 import { ClipboardList } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { memo, useDeferredValue, useMemo, useState } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ordinal, useGameCard } from '@/lib/card'
 import { useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import type { Ball } from '@shared/cricket'
 import { Manhattan } from './Manhattan'
 
+/**
+ * The tables are the most expensive thing a new ball touches, so they update as deferred work: the score,
+ * the feed and any tap go first, and React fills the card in right after.
+ */
 export function Scorecard({ className }: { className?: string }) {
-  const { card, teams } = useGameCard()
-  const balls = useMatch((s) => s.balls)
+  const derived = useDeferredValue(useGameCard())
+  const balls = useDeferredValue(useMatch((s) => s.balls))
+  return <ScorecardTables derived={derived} balls={balls} className={className} />
+}
+
+const ScorecardTables = memo(function ScorecardTables({ derived, balls, className }: { derived: ReturnType<typeof useGameCard>; balls: Ball[]; className?: string }) {
+  const { card, teams } = derived
   const liveInnings = card?.innings.find((i) => !i.complete)?.innings ?? card?.innings.at(-1)?.innings ?? 1
   const [tab, setTab] = useState<string | null>(null)
 
@@ -47,17 +57,17 @@ export function Scorecard({ className }: { className?: string }) {
           const yet = inn.batting.filter((b) => b.status === 'yet to bat')
           return (
             <TabsContent key={inn.innings} value={String(inn.innings)} className="space-y-5">
-              <div className="flex items-baseline justify-between">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <p className="text-sm text-muted-foreground">
                   {team?.name} · {ordinal(inn.innings)} innings{inn.target ? ` · target ${inn.target}` : ''}
                 </p>
-                <p className="font-display text-2xl font-black">
+                <p className="font-display text-2xl font-black whitespace-nowrap">
                   {inn.runs}/{inn.wickets} <span className="font-mono text-sm font-normal text-muted-foreground">({inn.overs} ov, RR {inn.runRate.toFixed(2)})</span>
                 </p>
               </div>
 
               <div className="-mx-2 overflow-x-auto">
-                <table className="w-full min-w-[420px] text-sm">
+                <table className="w-full text-sm">
                   <caption className="sr-only">{team?.name} batting</caption>
                   <thead>
                     <tr className="text-left text-xs text-muted-foreground">
@@ -110,7 +120,7 @@ export function Scorecard({ className }: { className?: string }) {
               )}
 
               <div className="-mx-2 overflow-x-auto">
-                <table className="w-full min-w-[380px] text-sm">
+                <table className="w-full text-sm">
                   <caption className="sr-only">Bowling</caption>
                   <thead>
                     <tr className="text-left text-xs text-muted-foreground">
@@ -146,4 +156,4 @@ export function Scorecard({ className }: { className?: string }) {
       </Tabs>
     </section>
   )
-}
+})

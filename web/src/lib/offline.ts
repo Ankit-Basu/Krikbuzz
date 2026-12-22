@@ -4,11 +4,16 @@ import type { Snapshot } from './api'
 const key = (matchId: string) => `kb-snapshot:${matchId}`
 
 export function saveSnapshot(matchId: string, snap: Snapshot) {
-  try {
-    localStorage.setItem(key(matchId), JSON.stringify({ savedAt: Date.now(), snap }))
-  } catch {
-    /* quota exceeded: the service worker cache still has the last API response */
+  const write = () => {
+    try {
+      localStorage.setItem(key(matchId), JSON.stringify({ savedAt: Date.now(), snap }))
+    } catch {
+      /* quota exceeded: the service worker cache still has the last API response */
+    }
   }
+  // a full card is a big write, so do it when the browser has nothing better to do (Safari has no idle callback)
+  if ('requestIdleCallback' in window) window.requestIdleCallback(write, { timeout: 2000 })
+  else setTimeout(write, 200)
 }
 
 export function loadCachedSnapshot(matchId: string): Snapshot | null {

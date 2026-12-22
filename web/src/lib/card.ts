@@ -1,19 +1,30 @@
-import { useMemo } from 'react'
 import { buildGameCard, type Ball, type GameCard, type Team } from '@shared/cricket'
+import type { GameInfo } from './api'
 import { useMatch } from './store'
 
+type Derived = { card: GameCard | null; teams: Record<string, Team> }
+const EMPTY: Derived = { card: null, teams: {} }
+let cached: { game: GameInfo; balls: Ball[]; value: Derived } | null = null
+
+/** The card for the latest ball is built once and shared by every panel that shows it. */
+function gameCard(game: GameInfo | null, balls: Ball[]): Derived {
+  if (!game) return EMPTY
+  if (cached?.game === game && cached.balls === balls) return cached.value
+  const card = buildGameCard(
+    { game: game.game, team1: game.team1, team2: game.team2, venue: game.venue, result: game.result, status: game.status },
+    balls,
+  )
+  const value = { card, teams: { [game.team1.code]: game.team1, [game.team2.code]: game.team2 } }
+  cached = { game, balls, value }
+  return value
+}
+
 /** Full scorecard computed client-side with the SAME shared code the server uses. */
-export function useGameCard(): { card: GameCard | null; teams: Record<string, Team> } {
-  const game = useMatch((s) => s.game)
-  const balls = useMatch((s) => s.balls)
-  return useMemo(() => {
-    if (!game) return { card: null, teams: {} }
-    const card = buildGameCard(
-      { game: game.game, team1: game.team1, team2: game.team2, venue: game.venue, result: game.result, status: game.status },
-      balls,
-    )
-    return { card, teams: { [game.team1.code]: game.team1, [game.team2.code]: game.team2 } }
-  }, [game, balls])
+export function useGameCard(): Derived {
+  return gameCard(
+    useMatch((s) => s.game),
+    useMatch((s) => s.balls),
+  )
 }
 
 export function thisOver(balls: Ball[]): Ball[] {

@@ -34,6 +34,8 @@ export function EventOverlay() {
     () => {
       if (!shown || !root.current) return
       const q = gsap.utils.selector(root)
+      // read every element's transform once, before anything is written: otherwise each letter forces its own reflow
+      q('*').forEach((el) => gsap.getProperty(el, 'x'))
       const done = () => setShown(null)
       const tl = gsap.timeline({ onComplete: done })
       gsap.set(root.current, { autoAlpha: 1 })
@@ -48,7 +50,7 @@ export function EventOverlay() {
       } else if (shown.kind === 'SIX') {
         tl.fromTo(q('.dim'), { opacity: 0 }, { opacity: 1, duration: 0.2 })
           .fromTo(q('.word'), { scale: 2.2, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'expo.out' }, '<')
-          .fromTo(q('.burst-ring'), { scale: 0.2, opacity: 0.9 }, { scale: 3.2, opacity: 0, duration: 1.1, stagger: 0.12, ease: 'power2.out' }, '<0.1')
+          .fromTo(q('.burst-ring'), { scale: 0.06, opacity: 0.9 }, { scale: 1, opacity: 0, duration: 1.1, stagger: 0.12, ease: 'power2.out' }, '<0.1')
           .fromTo(
             q('.spark'),
             { x: 0, y: 0, opacity: 1, scale: 1 },
@@ -110,7 +112,7 @@ export function EventOverlay() {
         <div className="absolute inset-x-0 bottom-[12vh] lg:bottom-[6vh]">
           <div className="band absolute inset-x-[-10%] top-1/2 h-[22vmin] -translate-y-1/2 -skew-y-3" style={{ background: c.color }} />
           <div className="relative flex items-center justify-center gap-4 px-4">
-            <div className="word flex overflow-hidden font-display text-[16vmin] leading-[0.9] font-black italic" style={{ color: c.ink }}>
+            <div className="word flex overflow-hidden pr-[0.14em] font-display text-[16vmin] leading-[0.9] font-black italic" style={{ color: c.ink }}>
               {chars.map((ch, i) => (
                 <span key={i} className="char inline-block">
                   {ch}
@@ -128,13 +130,13 @@ export function EventOverlay() {
         <>
           <div className="dim absolute inset-0 bg-background/85" />
           {[0, 1, 2].map((i) => (
-            <div key={i} className="burst-ring absolute size-[40vmin] rounded-full border-4" style={{ borderColor: c.color }} />
+            <div key={i} className="burst-ring absolute size-[128vmin] rounded-full border-[12px] will-change-transform" style={{ borderColor: c.color }} />
           ))}
-          {Array.from({ length: 28 }, (_, i) => (
+          {Array.from({ length: 14 }, (_, i) => (
             <span key={i} className="spark absolute h-2 w-5 rounded-full" style={{ background: i % 3 ? c.color : '#fff' }} />
           ))}
           <div className="relative flex flex-col items-center">
-            <div className="word font-display text-[42vmin] leading-[0.8] font-black" style={{ color: c.color }}>
+            <div className="word font-display text-[42vmin] leading-[0.8] font-black will-change-transform" style={{ color: c.color }}>
               {c.word}
             </div>
             <div className="sub font-display text-[5vmin] font-bold tracking-widest text-white uppercase">{sub}</div>
@@ -146,7 +148,7 @@ export function EventOverlay() {
         <>
           <div className="flash absolute inset-0" style={{ background: 'radial-gradient(circle, transparent 20%, var(--wicket) 120%)' }} />
           <div className="relative flex flex-col items-center px-4">
-            <div className="word flex font-display text-[19vmin] leading-none font-black tracking-tight text-white drop-shadow-[0_6px_0_var(--wicket)]">
+            <div className="word flex font-display text-[19vmin] leading-none font-black tracking-tight text-white [text-shadow:0_6px_0_var(--wicket)]">
               {chars.map((ch, i) => (
                 <span key={i} className="char inline-block">
                   {ch}
