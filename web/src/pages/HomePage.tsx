@@ -3,6 +3,7 @@ import { ArrowRight, BellRing, Bot, MessageCircle, RefreshCcw, ShieldCheck, Targ
 import { Link } from 'react-router'
 import CountUp from '@/components/bits/CountUp'
 import SplitFlap from '@/components/bits/SplitFlap'
+import { BallStop, Ground } from '@/components/Ground'
 import { Header } from '@/components/layout/Header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,7 +12,8 @@ import { chipTone } from '@/lib/card'
 import { cn, inkOn } from '@/lib/utils'
 import { ballChip, type Ball } from '@shared/cricket'
 
-function LiveMatchCard() {
+/** The live match and its last six balls. React Query shares one request between everything that uses this. */
+function useLiveMatch() {
   const q = useQuery({
     queryKey: ['matches'],
     queryFn: () => api<{ matches: MatchListItem[] }>('/matches'),
@@ -25,6 +27,23 @@ function LiveMatchCard() {
     enabled: !!m,
     placeholderData: (prev) => prev,
   })
+  return { q, m, balls: recent.data?.balls ?? NO_BALLS }
+}
+const NO_BALLS: Ball[] = []
+
+function LiveGround() {
+  const { balls } = useLiveMatch()
+  // on phones the pitch sits beside the headline; on wide screens, between the headline and the score card
+  return (
+    <Ground
+      balls={balls}
+      className="absolute top-28 left-[84%] -z-10 w-[60rem] max-w-none -translate-1/2 sm:top-56 sm:w-[190vw] lg:top-1/2 lg:left-1/2 lg:w-[94rem]"
+    />
+  )
+}
+
+function LiveMatchCard() {
+  const { q, m, balls } = useLiveMatch()
 
   if (q.isPending) return <Skeleton className="h-[22rem] w-full rounded-2xl" />
   if (q.isError)
@@ -40,7 +59,6 @@ function LiveMatchCard() {
   if (!m) return <p className="text-muted-foreground">No matches scheduled.</p>
 
   const live = m.live
-  const balls = recent.data?.balls ?? []
   const latest = balls.at(-1)
   const status = m.result
     ? m.result
@@ -51,7 +69,7 @@ function LiveMatchCard() {
         : 'Starting soon'
 
   return (
-    <div className="panel overflow-hidden rounded-2xl">
+    <div className="panel panel-raised overflow-hidden rounded-2xl">
       <div className="flex items-center justify-between border-b border-border px-5 py-3 text-xs">
         <span className="flex items-center gap-1.5 font-bold tracking-wide text-wicket">
           <span className="live-dot size-1.5 rounded-full bg-wicket" aria-hidden /> LIVE
@@ -138,50 +156,56 @@ export function HomePage() {
     <>
       <Header />
       <main id="main">
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-10 pb-16 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-20 lg:pb-24">
-          <div>
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
-              <span className="live-dot size-1.5 rounded-full bg-wicket" aria-hidden /> Demo league · live around the clock
-            </p>
-            <h1 className="font-display text-[clamp(3.2rem,8vw,6.25rem)] leading-[0.86] font-black tracking-tight uppercase">
-              Every ball.{' '}
-              <br />
-              <span className="text-primary">Every fan.</span>
-            </h1>
-            <p className="mt-5 max-w-md text-lg text-muted-foreground">
-              Live scores within a second of each ball, over predictions with a leaderboard, fan chat, and answers about the match taken straight from the scorecard.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="h-11 px-5 font-semibold">
-                <Link to="/match/demo">
-                  Watch live <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="h-11 px-5">
-                <a href="#features">What's inside</a>
-              </Button>
+        <section className="relative isolate overflow-hidden">
+          <LiveGround />
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-3 pt-10 pb-16 sm:px-5 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-20 lg:pb-24">
+            <div>
+              <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
+                <span className="live-dot size-1.5 rounded-full bg-wicket" aria-hidden /> Demo league · live around the clock
+              </p>
+              <h1 className="font-display text-[clamp(3.2rem,8vw,6.25rem)] leading-[0.86] font-black tracking-tight uppercase">
+                Every ball
+                <BallStop /> <br />
+                <span className="text-primary">Every fan.</span>
+              </h1>
+              <p className="mt-5 max-w-md text-lg text-muted-foreground">
+                Live scores within a second of each ball, over predictions with a leaderboard, fan chat, and answers about the match taken straight from the scorecard.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Button asChild size="lg" className="h-11 px-5 font-semibold">
+                  <Link to="/match/demo">
+                    Watch live <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
+                <Button asChild size="lg" variant="outline" className="h-11 px-5">
+                  <a href="#features">What's inside</a>
+                </Button>
+              </div>
             </div>
+            <LiveMatchCard />
           </div>
-          <LiveMatchCard />
         </section>
 
         <section id="features" aria-labelledby="features-title" className="border-t border-border">
-          <div className="mx-auto max-w-6xl px-4 py-16">
+          <div className="mx-auto max-w-7xl px-3 py-16 sm:px-5">
             <h2 id="features-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">
-              In the match centre
+              What's inside, in one over
             </h2>
-            <p className="mt-2 max-w-xl text-muted-foreground">Everything runs on one Node service with Postgres, and scales out with Redis.</p>
+            <p className="mt-2 max-w-xl text-muted-foreground">Six balls, six things the match centre does.</p>
             <div className="mt-8 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map((f) => (
+              {FEATURES.map((f, i) => (
                 <div key={f.title} className="bg-card p-6">
-                  <f.icon className="mb-4 size-5 text-muted-foreground" aria-hidden />
+                  <div className="mb-4 flex items-center justify-between text-muted-foreground" aria-hidden>
+                    <f.icon className="size-5" />
+                    <span className="font-mono text-xs">0.{i + 1}</span>
+                  </div>
                   <h3 className="font-semibold">{f.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{f.body}</p>
                 </div>
               ))}
             </div>
             <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-              <BellRing className="size-4 shrink-0" aria-hidden /> Also: push alerts when a wicket falls, and an installable app that keeps the scorecard offline.
+              <BellRing className="size-4 shrink-0" aria-hidden /> End of the over. Also: push alerts when a wicket falls, and an installable app that keeps the scorecard offline.
             </p>
           </div>
         </section>
