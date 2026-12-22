@@ -13,6 +13,9 @@ export interface InningsSummary {
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** "6 fours and 2 sixes", "1 six", or "no boundaries": never "0 sixes". */
+const boundaries = (fours: number, sixes: number) =>
+  [fours && count(fours, 'four', 'fours'), sixes && count(sixes, 'six', 'sixes')].filter(Boolean).join(' and ') || 'no boundaries';
 
 /** Three data-derived highlights: best batter, best bowler, and the turning-point over. */
 export function deterministicSummary(f: MatchFacts, inn: InningsFacts): Omit<InningsSummary, 'matchId' | 'game' | 'source' | 'innings'> {
@@ -26,7 +29,7 @@ export function deterministicSummary(f: MatchFacts, inn: InningsFacts): Omit<Inn
   if (topBat) {
     highlights.push({
       title: `${topBat.name} leads the way`,
-      detail: `${topBat.runs} off ${count(topBat.balls, 'ball', 'balls')} with ${count(topBat.fours, 'four', 'fours')} and ${count(topBat.sixes, 'six', 'sixes')} (SR ${topBat.strikeRate}).`,
+      detail: `${topBat.runs} off ${count(topBat.balls, 'ball', 'balls')} with ${boundaries(topBat.fours, topBat.sixes)} (SR ${topBat.strikeRate}).`,
     });
   }
   if (topBowl) {
@@ -42,7 +45,7 @@ export function deterministicSummary(f: MatchFacts, inn: InningsFacts): Omit<Inn
     });
   }
   while (highlights.length < 3) {
-    highlights.push({ title: 'Boundaries', detail: `${count(inn.fours, 'four', 'fours')} and ${count(inn.sixes, 'six', 'sixes')} in the innings, ${count(inn.extras.total, 'extra', 'extras')} conceded.` });
+    highlights.push({ title: 'Boundaries', detail: `${boundaries(inn.fours, inn.sixes)} in the innings, ${count(inn.extras.total, 'extra', 'extras')} conceded.` });
   }
   const headline = `${inn.battingTeam} ${inn.runs}/${inn.wickets} (${inn.overs} ov)`;
   let summary = `${inn.battingTeam} finished on ${inn.runs}/${inn.wickets} in ${inn.overs} overs at a run rate of ${inn.runRate.toFixed(2)}.`;
