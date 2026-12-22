@@ -57,7 +57,9 @@ export interface Flight {
   end: number
 }
 
-const DELIVERY = 780 // ms from the hand to the bat: about half real speed, so the eye can follow it
+export const DELIVERY = 720 // ms from the hand to the bat: about half real speed, so the eye can follow it
+/** Four of the nine in the field; the others are square of the wicket or behind the camera. */
+export const FIELDERS = [{ x: -13, y: 40 }, { x: 15, y: 42 }, { x: -25, y: 69 }, { x: 11, y: 73 }]
 
 /**
  * The path of one delivery. The feed says what happened, not where the ball went, so the result decides the
@@ -66,10 +68,18 @@ const DELIVERY = 780 // ms from the hand to the bat: about half real speed, so t
 export function flightOf(b: Ball, c: Camera): Flight {
   const r = (salt: number) => pick(b.seq, salt)
   const wide = b.extraType === 'wide'
-  const hand: Point = [lerp(-0.9, -0.5, r(1)), 18.7, 2.15]
+  const hand: Point = [0.4, 19.05, 2.32] // the bowler's, in the frame he lets go
+  const blocked = !wide && !b.extraType && !b.runsBat && !b.wicket
   const pitchAt: Point = [wide ? 0.95 : lerp(-0.25, 0.2, r(2)), lerp(4.2, 8.2, r(3)), 0.036]
   const bowled = b.wicket?.kind === 'bowled'
-  const met: Point = bowled ? [lerp(-0.09, 0.09, r(4)), 0.02, 0.5] : [wide ? 1.25 : lerp(-0.18, 0.18, r(4)), 1.3, lerp(0.35, 0.8, r(5))]
+  const through = blocked ? r(8) < 0.35 : !!b.extraType && !b.runsBat
+  const met: Point = bowled
+    ? [lerp(0.045, 0.095, r(4)), 0.02, 0.5] // past the outside edge
+    : wide
+      ? [1.25, 1.3, 0.6]
+      : b.extraType === 'bye' || through
+        ? [lerp(0.16, 0.3, r(4)), 1.8, lerp(0.4, 0.7, r(5))]
+        : [lerp(-0.1, 0, r(4)), blocked ? 1.74 : 1.88, lerp(0.34, 0.46, r(5))] // the middle of the bat
   const split = 0.62 // share of the delivery before it pitches
 
   const delivery = (t: number): Point => {
@@ -89,10 +99,10 @@ export function flightOf(b: Ball, c: Camera): Flight {
   let after = 0
   let shot: (u: number) => Point = () => met
   if (b.wicket && !bowled) {
-    after = b.wicket.kind === 'caught' ? 1500 : 420
+    after = b.wicket.kind === 'caught' ? 1300 : 420
     shot = b.wicket.kind === 'caught' ? (u) => away(52 * u, met[2] * (1 - u) + 1.4 * u + 42 * u * (1 - u)) : (u) => [lerp(met[0], 0, u), lerp(met[1], 0.02, u), lerp(met[2], 0.4, u)]
   } else if (b.runsBat === 6) {
-    after = 1500
+    after = 1300
     shot = (u) => away(94 * u, met[2] + 13 * u + 44 * u * (1 - u))
   } else if (b.runsBat === 4) {
     after = 1150
@@ -101,8 +111,7 @@ export function flightOf(b: Ball, c: Camera): Flight {
     after = 900
     shot = (u) => away((16 + b.runsBat * 11) * (1 - (1 - u) ** 2), 0.036 + met[2] * (1 - u) ** 6)
   } else if (!b.wicket) {
-    // left alone or blocked: through to the keeper, or dead at the batter's feet
-    const through = !!b.extraType || r(8) < 0.45
+    // beaten, or blocked: through to the keeper, or dead at the batter's feet
     after = through ? 230 : 520
     shot = through
       ? (u) => [lerp(met[0], met[0] * 1.5 + (met[0] < 0 ? -0.35 : 0.35), u), lerp(met[1], -2.4, u), lerp(met[2], met[2] * 0.95, u)]

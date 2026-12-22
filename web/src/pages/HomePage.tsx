@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, BellRing, Bot, Loader2, MessageCircle, RefreshCcw, ShieldCheck, Target, Zap } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
 import pitch from '@/assets/stadium/pitch.webp'
 import SplitFlap from '@/components/bits/SplitFlap'
+import { Footer } from '@/components/Credit'
 import { Header } from '@/components/layout/Header'
 import { Stadium, type StadiumHandle } from '@/components/Stadium'
 import { Button } from '@/components/ui/button'
@@ -78,7 +79,7 @@ function situation({ m }: Shown) {
   const s = m.live?.score
   if (!s) return 'Starting soon'
   if (s.requiredRuns != null) return `${m.live!.battingTeam} need ${s.requiredRuns} off ${s.ballsLeft} balls`
-  return `Run rate ${s.runRate.toFixed(2)} · ${m.live!.innings === 1 ? '1st' : '2nd'} innings`
+  return `${m.live!.innings === 1 ? '1st' : '2nd'} innings, run rate ${s.runRate.toFixed(2)}`
 }
 
 const SHOUT = { four: 'FOUR', six: 'SIX', wicket: 'OUT' } as const
@@ -149,7 +150,7 @@ function ScoreBar({ shown, failing }: { shown: Shown | null; failing: boolean })
           <SplitFlap value={live.score.runs} pad={2} />
           <span className="text-white/45" aria-label="for">/</span>
           <SplitFlap value={live.score.wickets} className="text-wicket-soft" />
-          <span className="ml-1 font-mono text-sm font-medium text-white/75 tabular">({live.score.overs})</span>
+          <span className="ml-1 font-sans text-sm font-medium text-white/75 tabular">({live.score.overs})</span>
         </p>
       )}
 
@@ -159,7 +160,7 @@ function ScoreBar({ shown, failing }: { shown: Shown | null; failing: boolean })
         <p className="min-w-0 text-sm leading-snug font-medium">{situation(shown)}</p>
         <ol className="flex shrink-0 gap-1.5" aria-label="Most recent deliveries">
           {balls.map((b) => (
-            <li key={b.seq} className={cn('grid size-7 place-items-center rounded-full font-mono text-xs font-bold max-[380px]:size-6', chipTone(b))} aria-label={`${b.label}: ${ballChip(b)}`}>
+            <li key={b.seq} className={cn('grid size-7 place-items-center rounded-full tabular text-xs font-bold max-[380px]:size-6', chipTone(b))} aria-label={`${b.label}: ${ballChip(b)}`}>
               {ballChip(b)}
             </li>
           ))}
@@ -168,7 +169,7 @@ function ScoreBar({ shown, failing }: { shown: Shown | null; failing: boolean })
 
       <Button asChild className="hidden h-11 px-5 font-semibold lg:flex">
         <Link to={`/match/${m.id}`}>
-          Open match centre <ArrowRight className="size-4" />
+          Open match centre
         </Link>
       </Button>
     </section>
@@ -176,13 +177,13 @@ function ScoreBar({ shown, failing }: { shown: Shown | null; failing: boolean })
 }
 
 // y: how far from the batter's stumps the ball lands, in metres; x: metres off the middle of the pitch
-const FEATURES = [
-  { y: 1.7, x: 0.05, icon: Zap, title: 'Ball by ball, live', body: 'Every delivery is saved with a sequence number and pushed to every open screen over WebSockets, usually in under 100 ms.' },
-  { y: 7.4, x: -0.42, icon: RefreshCcw, title: 'Reconnect without gaps', body: 'Lose signal and come back: the app asks for everything after the last ball it saw and fills the gap, in order, before going live again.' },
-  { y: 4.6, x: 0.5, icon: Target, title: 'Predict the over', body: 'Pick 0-5, 6-10 or 11+ runs before the over starts. 10 points for the right range, 3 for the one next to it, on a live leaderboard.' },
-  { y: 9.8, x: 0.12, icon: Bot, title: 'Ask the match', body: 'Questions like "who is the top scorer?" are answered from the stored scorecard. If the data can\'t answer it, it says so.' },
-  { y: 6.0, x: -0.05, icon: MessageCircle, title: 'Moderated fan chat', body: 'Five messages per ten seconds per fan. Abuse, including Hinglish and disguised spellings, is blocked before anyone sees it.' },
-  { y: 3.1, x: -0.6, icon: ShieldCheck, title: 'Commentary that checks itself', body: "One line per ball, written only from that ball's data. Lines that mention a number or player not in the data are thrown out." },
+const OVER = [
+  { y: 1.7, x: 0.05, title: 'Ball by ball, live', body: 'Every delivery is saved with a sequence number and pushed to every open screen, usually in under 100 ms.' },
+  { y: 7.4, x: -0.42, title: 'Reconnect without gaps', body: 'Lose signal and come back: the app asks for everything after the last ball it saw and fills the gap, in order, before going live again.' },
+  { y: 4.6, x: 0.5, title: 'Predict the over', body: 'Call 0-5, 6-10 or 11+ runs before the over starts. 10 points for the right range, 3 for the one next to it, and a leaderboard that moves as overs end.' },
+  { y: 9.8, x: 0.12, title: 'Ask the match', body: 'Questions like "who is the top scorer?" are answered from the stored scorecard. If the answer isn\'t in there, it says so.' },
+  { y: 6.0, x: -0.05, title: 'Fan chat', body: 'Five messages every ten seconds per fan. Abuse, in English or Hinglish and in disguised spellings, is stopped before anyone sees it.' },
+  { y: 3.1, x: -0.6, title: 'A line on every ball', body: "Commentary is written only from that ball's data. A line that mentions a number or a player who isn't in it is thrown out." },
 ]
 
 /** Metres to picture pixels for pitch.webp: 25 m wide, 7 m tall, batter's stumps on the left. */
@@ -194,50 +195,49 @@ function OverMap() {
   const box = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(false)
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => e!.isIntersecting && setSeen(true), { threshold: 0.35 })
+    const io = new IntersectionObserver(([e]) => e!.isIntersecting && setSeen(true), { threshold: 0.2 })
     io.observe(box.current!)
     return () => io.disconnect()
   }, [])
   return (
-    <>
-      <div ref={box} className={cn('pitch-map panel mt-8 overflow-hidden rounded-2xl p-1.5', seen && 'bowled')}>
-        <svg viewBox="0 60 2000 440" className="block w-full rounded-xl" role="img" aria-label="Pitch map: six balls, one for each feature below">
-          <image href={pitch} width="2000" height="560" />
-          {FEATURES.map((f, i) => {
-            const p = onPitch(f.y, f.x)
-            const hand = onPitch(18.7, -0.6)
-            const bat = onPitch(0, f.x * 0.3)
-            const on = i === active
-            return (
-              <g key={f.title} className="ball" style={{ animationDelay: `${i * 160}ms` }} onPointerEnter={() => setActive(i)}>
-                <path d={`M${hand.cx} ${hand.cy}L${p.cx} ${p.cy}L${bat.cx} ${bat.cy}`} fill="none" stroke="var(--primary)" strokeWidth="7" strokeLinejoin="round" className={cn('transition-opacity duration-200', on ? 'opacity-90' : 'opacity-0')} />
-                <circle {...p} r={on ? 40 : 30} fill={on ? 'var(--primary)' : 'var(--wicket)'} stroke="#fff" strokeWidth="5" />
-                <text x={p.cx} y={p.cy} dy="0.36em" textAnchor="middle" fontSize={on ? 36 : 28} fontWeight="800" fill={on ? '#10180a' : '#fff'}>
-                  {i + 1}
-                </text>
-              </g>
-            )
-          })}
-        </svg>
-      </div>
-      <ol className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {FEATURES.map((f, i) => (
-          <li key={f.title} onPointerEnter={() => setActive(i)} className={cn('panel rounded-2xl p-5 transition-[border-color] duration-200', i === active && 'border-primary/60')}>
-            <div className="mb-3 flex items-center justify-between" aria-hidden>
-              <f.icon className={cn('size-5 transition-colors', i === active ? 'text-primary' : 'text-white/70')} />
-              <span className="font-mono text-xs text-white/60">0.{i + 1}</span>
+    <div ref={box} className={cn('pitch-map panel mt-8 overflow-hidden rounded-3xl', seen && 'bowled')}>
+      <svg viewBox="0 60 2000 440" className="block w-full" role="img" aria-label="Pitch map: six balls, one for each feature below">
+        <image href={pitch} width="2000" height="560" />
+        {OVER.map((f, i) => {
+          const p = onPitch(f.y, f.x)
+          const hand = onPitch(19.05, 0.4) // where the bowler in the stadium lets go
+          const bat = onPitch(0, f.x * 0.3)
+          const on = i === active
+          return (
+            <g key={f.title} className="ball" style={{ animationDelay: `${i * 160}ms` }} onPointerEnter={() => setActive(i)}>
+              <path d={`M${hand.cx} ${hand.cy}L${p.cx} ${p.cy}L${bat.cx} ${bat.cy}`} fill="none" stroke="var(--primary)" strokeWidth="7" strokeLinejoin="round" className={cn('transition-opacity duration-200', on ? 'opacity-90' : 'opacity-0')} />
+              <circle {...p} r={on ? 40 : 30} fill={on ? 'var(--primary)' : 'var(--wicket)'} stroke="#fff" strokeWidth="5" />
+              <text x={p.cx} y={p.cy} dy="0.36em" textAnchor="middle" fontSize={on ? 36 : 28} fontWeight="800" fill={on ? '#10180a' : '#fff'}>
+                {i + 1}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      <ol className="grid gap-x-8 gap-y-7 p-5 sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
+        {OVER.map((f, i) => (
+          <li key={f.title} onPointerEnter={() => setActive(i)} className="grid grid-cols-[auto_1fr] gap-x-3.5">
+            <span aria-hidden className={cn('grid size-8 place-items-center rounded-full border-2 border-white text-sm font-extrabold transition-colors duration-200', i === active ? 'bg-primary text-primary-foreground' : 'bg-wicket text-white')}>
+              {i + 1}
+            </span>
+            <div>
+              <h3 className="font-display text-2xl leading-8 font-extrabold">{f.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-white/80">{f.body}</p>
             </div>
-            <h3 className="font-semibold">{f.title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-white/75">{f.body}</p>
           </li>
         ))}
       </ol>
-    </>
+    </div>
   )
 }
 
 export function HomePage() {
-  useTitle('Krikbuzz Live · Every ball. Every fan.')
+  useTitle('Krikbuzz Live: every ball, every fan')
   const stadium = useRef<StadiumHandle>(null)
   const { shown, moment, failing } = useShow(stadium)
   const features = useRef<HTMLElement>(null)
@@ -248,29 +248,29 @@ export function HomePage() {
     io.observe(features.current!)
     return () => io.disconnect()
   }, [])
+  const batting = shown?.m.teams.find((t) => t.code === shown.m.live?.battingTeam)
+  const bowling = shown?.m.teams.find((t) => t !== batting)
+  const kits = batting && bowling ? { batting: batting.color, bowling: bowling.color } : null
   return (
     <div className="home relative isolate">
-      <Stadium ref={stadium} reading={reading} screen={<BigScreen shown={shown} moment={moment} />} />
+      <Stadium ref={stadium} reading={reading} kits={kits} screen={<BigScreen shown={shown} moment={moment} />} />
       <Header />
       <main id="main">
         <section className="mx-auto flex min-h-[calc(100svh-3.5rem)] max-w-7xl flex-col justify-between gap-10 px-3 pt-8 pb-4 sm:px-5 sm:pt-12 sm:pb-6 lg:pt-11">
           <div className="max-w-xl">
-            <p className="glass mb-5 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs">
-              <span className="live-dot size-1.5 rounded-full bg-wicket" aria-hidden /> Demo league · live around the clock
-            </p>
-            <h1 className="font-display text-[clamp(3.4rem,7.4vw,6.75rem)] leading-[0.86] font-black tracking-tight uppercase">
+            <h1 className="font-display text-[clamp(3.4rem,7.4vw,6.75rem)] whitespace-nowrap leading-[0.86] font-black tracking-tight uppercase">
               Every ball.
               <br />
-              <span className="text-primary">Every fan.</span>
+              Every fan.
             </h1>
             {/* on a short phone it would cover the big screen */}
             <p className="mt-5 max-w-md text-base max-sm:[@media(max-height:839px)]:hidden text-white/90 text-shadow-lg sm:text-lg">
-              Take your place behind the stumps. Live scores within a second of each ball, over predictions, fan chat, and answers straight from the scorecard.
+              Take your place behind the stumps. Every ball bowled here is a ball from the live match. Follow the score, call the next over, and talk it through with other fans.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-11 px-5 font-semibold">
                 <Link to="/match/demo">
-                  Watch live <ArrowRight className="size-4" />
+                  Watch live
                 </Link>
               </Button>
               <Button asChild size="lg" variant="ghost" className="glass h-11 px-5 hover:bg-white/15">
@@ -287,17 +287,12 @@ export function HomePage() {
           </h2>
           <p className="mt-2 max-w-xl text-white/80">Six balls, six things the match centre does.</p>
           <OverMap />
-          <p className="mt-6 flex items-center gap-2 text-sm text-white/80">
-            <BellRing className="size-4 shrink-0" aria-hidden /> End of the over. Also: push alerts when a wicket falls, and an installable app that keeps the scorecard offline.
+          <p className="mt-5 max-w-2xl text-sm text-white/80">
+            You can also install it on your phone, get an alert when a wicket falls, and read the last scorecard with no signal.
           </p>
         </section>
       </main>
-      <footer className="border-t border-white/10 px-4 py-8 text-center text-xs text-white/70">
-        Krikbuzz Live · fictional teams, simulated play ·{' '}
-        <a href="https://github.com/Ankit-Basu/Krikbuzz" className="underline underline-offset-2 hover:text-foreground">
-          Source on GitHub
-        </a>
-      </footer>
+      <Footer className="px-3 pb-8 sm:px-5" />
     </div>
   )
 }
