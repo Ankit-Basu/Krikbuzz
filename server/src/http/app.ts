@@ -14,6 +14,7 @@ import type { Config } from '../config.js';
 import type { Db } from '../db/index.js';
 import type { Hub } from '../hub/hub.js';
 import type { RateLimiter } from '../infra/coordination.js';
+import type { KeepAlive } from '../infra/keepalive.js';
 import { log } from '../log.js';
 import type { AuthService, User } from '../services/auth.js';
 import type { ChatService } from '../services/chat.js';
@@ -36,6 +37,7 @@ export interface Services {
   simulator: Simulator;
   hub: Hub | null;
   limiter: RateLimiter;
+  keepAlive: KeepAlive;
 }
 
 // ------------------------------------------------------------------ validation schemas
@@ -128,7 +130,8 @@ export function createApp(s: Services) {
   const api = express.Router();
 
   // ------------------------------------------------------------------ health / status
-  api.get('/health', (_req, res) => {
+  api.get('/health', (req, res) => {
+    if (req.get('x-keep-alive')) s.keepAlive.lastPingAt = new Date().toISOString();
     res.json({ status: 'ok' });
   });
   api.get('/status', (_req, res) => {
@@ -140,6 +143,7 @@ export function createApp(s: Services) {
       llm: { provider: s.llm.provider, available: s.llm.available, ...s.llm.stats() },
       ws: s.hub?.stats ?? null,
       simulator: [...s.simulator.runners.values()].map((r) => ({ ...r.status(), leader: s.simulator.isLeader(r.matchId) })),
+      keepAlive: s.keepAlive,
       uptimeSec: Math.round(process.uptime()),
       serverTime: Date.now(), // lets the load test correct for client clock skew
     });

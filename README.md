@@ -105,19 +105,20 @@ Extras: `GET /api/matches/:id` (snapshot), `/scorecard`, `/summaries`, `/predict
 ## Tests
 
 ```bash
-npm test                                  # 65 tests: engine, AI guardrails, key rotation, contract, WebSocket
+npm test                                  # 69 tests: engine, AI guardrails, key rotation, contract, WebSocket, keep-alive
 npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 ```
 
 - **Contract tests** (`server/test/api.test.ts`) hit the exact endpoints above on a real in-memory Postgres (PGlite): auth and roles, `since` replay, scoreboard maths, prediction lock, duplicate and scoring, chat 422/429, Ask grounding and refusal, admin-only simulate.
-- **WebSocket tests** (`server/test/ws.test.ts`): fan-out order, reconnect replay from the ring and from the DB, and from the ring alone after old games are pruned, balls bowled *during* a replay (queued + de-duplicated), bad input rejection.
+- **WebSocket tests** (`server/test/ws.test.ts`): fan-out order, reconnect replay from the ring and from the DB, and from the ring alone after old games are pruned, balls bowled *during* a replay (queued + de-duplicated), joining while the match is paused, bad input rejection.
+- **Keep-alive tests** (`server/test/keepalive.test.ts`) run the scheduling SQL against stand-ins for `pg_cron` and `pg_net`, then the command it stores.
 - **Engine tests** play full seeded games and assert cricket invariants (legal-ball overs, 6 legal balls per over, bowler quotas, no consecutive overs, totals = runs + extras, restart rebuild is identical).
 - **Load test, live** (Render free tier in Singapore, 50 clients from India, 30 s, 597 deliveries): p50 64 ms · p95 74 ms · p99 157 ms · max 302 ms, none over 1 s; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence. Latency is end to end (network included), with the client clock corrected to the server's (offset from `/api/status` `serverTime`, ±49 ms).
 - **Load test, local** (50 clients, 20 s): p50 4 ms · p95 8 ms · p99 10 ms · max 11 ms, same zero counts.
 
 ## Deploy (Render + Supabase, free)
 
-Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon's free compute allowance runs out mid-month for a database that never idles), Render web service from `render.yaml`, optional UptimeRobot. The service pings its own public URL every 10 minutes, so the free instance never sleeps and the demo match stays live.
+Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon's free compute allowance runs out mid-month for a database that never idles), Render web service from `render.yaml`, optional UptimeRobot. Free Render services sleep after 15 minutes without visitors, and a service pinging itself doesn't count, so the database does it: on boot the server schedules a call to `/api/health` every 5 minutes with Supabase's `pg_cron` and `pg_net`. `/api/status` shows when the last one arrived.
 
 ## Walkthrough notes
 
@@ -169,7 +170,7 @@ Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon
 | Desktop: frames per second | 36.1 | 52.3 |
 | Desktop: main-thread blocks over 50 ms (longest) | 46 (225 ms) | 9 (109 ms) |
 
-With no slowdown, desktop runs at 59 to 60 fps with no blocks over 50 ms. Measured again after the stadium and glass redesign, at the live match's normal pace and the same 4x slowdown: landing page 59.5 fps at phone size, match page 59.2 (phone) and 56.6 (desktop). With "reduce motion" on, the movement is switched off (a tap on a prediction still gives a brief fade).
+With no slowdown, desktop runs at 59 to 60 fps with no blocks over 50 ms. Measured again on the current design, at the live match's normal pace and the same 4x slowdown: landing page 59.5 fps at phone size, match page 57.6 (phone) and 57.4 (desktop). With "reduce motion" on, the movement is switched off (a tap on a prediction still gives a brief fade).
 
 ## Project structure
 
@@ -182,7 +183,7 @@ server/src/
   services/              store (SQL), auth, predictions, chat, push
   bus/ · infra/          local/Redis pub-sub, leader election, rate limiter, presence
   http/app.ts            REST routes + static web client
-server/test/             engine, AI, contract and WebSocket tests
+server/test/             engine, AI, contract, WebSocket and keep-alive tests
 web/src/
   lib/                   API client, zustand stores, WebSocket hook, offline cache
   components/match/      scoreboard, feed, predictions, leaderboard, chat, ask, scorecard, overlays

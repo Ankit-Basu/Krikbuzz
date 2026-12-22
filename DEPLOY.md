@@ -59,7 +59,7 @@ neon.tech → New project → region **AWS Asia Pacific (Singapore)** → *Conne
    ```
    [krikbuzz] … listening on :10000
    [krikbuzz] db=postgres bus=local llm=groq simulator=on
-   [krikbuzz] keep-alive pinging https://krikbuzz-live.onrender.com every 10 min
+   [krikbuzz] keep-alive: the database calls https://krikbuzz-live.onrender.com/api/health every 5 min
    ```
 5. Your link is `https://krikbuzz-live.onrender.com`, or with a suffix if the name is taken. This project's deploy is **https://krikbuzz-live-b6if.onrender.com**; swap it into the commands below.
 
@@ -71,7 +71,7 @@ npm run loadtest -- --url https://krikbuzz-live.onrender.com --clients 50 --seco
 ```
 Then open `/match/demo` in an **incognito window** and log in as the admin.
 
-**Why it stays up:** free Render services sleep after 15 minutes without inbound traffic. The server pings its own public URL every 10 minutes (`RENDER_EXTERNAL_URL`), so it never sleeps. Free plans get **750 instance-hours a month per workspace**; one always-on service uses 744 in January, so don't run a second free service in the same workspace. Every push to `main` redeploys automatically.
+**Why it stays up:** free Render services sleep after 15 minutes without inbound traffic. A service calling its own address doesn't count (tried: it slept for five hours on 22 Dec 2026), so the database does it. On boot the server creates the `krikbuzz-keep-alive` job in Supabase: `pg_cron` runs it every 5 minutes and `pg_net` requests `/api/health`. That also wakes the site after a restart. To check it, open `/api/status`: `keepAlive.lastPingAt` should be less than 5 minutes old. To remove the job, run `select cron.unschedule('krikbuzz-keep-alive')` in Supabase's SQL editor. Free plans get **750 instance-hours a month per workspace**; one always-on service uses 744 in January, so don't run a second free service in the same workspace. Every push to `main` redeploys automatically.
 
 **Why one service, and not the web app on Vercel:** a copy ran there briefly. Vercel's rewrites drop the WebSocket upgrade (tested 22 Dec 2026: 404 instead of 101), so `/ws` can't work on that address, and every release had two places to break.
 
@@ -82,7 +82,7 @@ New + → **Web Service** → the repo → Language **Docker** → Region **Sing
 
 ## 3. UptimeRobot (optional, 2 min)
 
-uptimerobot.com → *Add New Monitor* → HTTP(s) → URL `https://krikbuzz-live.onrender.com/api/health` → interval 5 minutes. It's a second keep-alive, and it emails you if the site ever goes down before 31 Jan.
+uptimerobot.com → *Add New Monitor* → HTTP(s) → URL `https://krikbuzz-live.onrender.com/api/health` → interval 5 minutes. It's a second keep-alive that doesn't depend on Supabase, and it emails you if the site ever goes down before 31 Jan.
 
 ## 4. Before you submit
 

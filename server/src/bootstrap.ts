@@ -16,6 +16,7 @@ import {
   type Presence,
   type RateLimiter,
 } from './infra/coordination.js';
+import type { KeepAlive } from './infra/keepalive.js';
 import { log } from './log.js';
 import { AuthService } from './services/auth.js';
 import { ChatService } from './services/chat.js';
@@ -80,7 +81,8 @@ export async function bootstrap(overrides: Partial<Config> = {}, opts: { llm?: L
     await simulator.add(id);
   }
 
-  const app = createApp({ config, db, store, bus, auth, predictions, chat, llm, push, simulator, hub, limiter });
+  const keepAlive: KeepAlive = { scheduled: false, lastPingAt: null };
+  const app = createApp({ config, db, store, bus, auth, predictions, chat, llm, push, simulator, hub, limiter, keepAlive });
   const server = http.createServer(app);
   server.keepAliveTimeout = 65_000; // longer than typical load balancer idle timeouts
   hub.attach(server);
@@ -98,6 +100,7 @@ export async function bootstrap(overrides: Partial<Config> = {}, opts: { llm?: L
     simulator,
     hub,
     limiter,
+    keepAlive,
     presence,
     server,
     async close() {
