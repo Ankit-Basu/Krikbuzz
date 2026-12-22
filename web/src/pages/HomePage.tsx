@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, BellRing, Bot, Loader2, MessageCircle, RefreshCcw, ShieldCheck, Target, Zap } from 'lucide-react'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
 import pitch from '@/assets/stadium/pitch.webp'
 import SplitFlap from '@/components/bits/SplitFlap'
@@ -33,7 +33,9 @@ function useLiveMatch() {
     enabled: !!m,
     placeholderData: (prev) => prev,
   })
-  return { m, balls: recent.data?.balls, failing: q.isError }
+  // a ball bowled between the two requests makes it seven
+  const balls = useMemo(() => recent.data?.balls.slice(-6), [recent.data])
+  return { m, balls, failing: q.isError }
 }
 
 /**
