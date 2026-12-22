@@ -83,8 +83,8 @@ New + → **Web Service** → the repo → Language **Docker** → Region **Sing
 
 The Render URL already serves the whole app (web, API and WebSocket on one origin), and that's the link to submit. Vercel can't host the WebSocket server, so if you want a `vercel.app` address it can only host the **web app**, talking to Render:
 
-1. **vercel.com** → *Add New → Project* → import `Ankit-Basu/Krikbuzz`. Leave Framework as **Other**; `vercel.json` sets the build (`npm run build -w web`, output `web/dist`).
-2. Environment variable: `VITE_API_ORIGIN = https://krikbuzz-live.onrender.com` → **Deploy**.
+1. **vercel.com** → *Add New → Project* → import `Ankit-Basu/Krikbuzz`. Leave Framework as **Other**; `vercel.json` sets the build and the Render address the app talks to. If your Render address differs, change it in `vercel.json` (two places).
+2. **Deploy**.
 3. On Render, set `CORS_ORIGINS = https://<your-project>.vercel.app` and redeploy.
 
 ## 4. UptimeRobot (optional, 2 min)
