@@ -1,4 +1,3 @@
-import { Bot } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useMatch } from '@/lib/store'
 
@@ -15,30 +14,19 @@ export function SummaryCards() {
           key={`${s.game}-${s.innings}`}
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-xl border-l-2 border-primary bg-white/6 p-4"
+          className="rounded-2xl bg-primary/8 p-4 ring-1 ring-primary/25"
           aria-label={`Innings ${s.innings} summary`}
         >
-          <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-primary">
-            Innings {s.innings} summary
-            {s.source === 'ai' && (
-              <span className="ml-auto flex items-center gap-1 font-normal text-muted-foreground">
-                <Bot className="size-3.5" aria-hidden /> AI, fact-checked
-              </span>
-            )}
-          </div>
-          <h3 className="text-lg font-semibold tracking-tight">{s.headline}</h3>
-          <p className="mt-1 text-sm text-foreground/85">{s.summary}</p>
-          <ol className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border">
+          <h3 className="font-display text-2xl leading-tight font-extrabold">{s.headline}</h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-foreground/85">{s.summary}</p>
+          <dl className="mt-3 grid gap-2.5 text-sm">
             {s.highlights.map((h, i) => (
-              <li key={i} className="flex gap-3 px-3 py-2.5">
-                <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
-                <div className="min-w-0">
-                  <div className="text-sm font-medium">{h.title}</div>
-                  <p className="text-xs text-muted-foreground">{h.detail}</p>
-                </div>
-              </li>
+              <div key={i}>
+                <dt className="font-semibold">{h.title}</dt>
+                <dd className="text-muted-foreground">{h.detail}</dd>
+              </div>
             ))}
-          </ol>
+          </dl>
         </motion.article>
       ))}
     </div>

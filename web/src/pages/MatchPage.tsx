@@ -1,9 +1,10 @@
-import { Bot, ClipboardList, MessageCircle, Radio, Target, WifiOff, type LucideIcon } from 'lucide-react'
+import { CircleHelp, ClipboardList, MessageCircle, Radio, Target, WifiOff, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useParams } from 'react-router'
 import { Backdrop } from '@/components/Backdrop'
 import RubberIndicator from '@/components/bits/RubberIndicator'
 import { ConnectionPill } from '@/components/ConnectionPill'
+import { Footer } from '@/components/Credit'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Header } from '@/components/layout/Header'
 import { AdminPanel } from '@/components/match/AdminPanel'
@@ -29,7 +30,7 @@ const TABS = [
   { id: 'live', label: 'Live', icon: Radio },
   { id: 'predict', label: 'Predict', icon: Target },
   { id: 'chat', label: 'Chat', icon: MessageCircle },
-  { id: 'ask', label: 'Ask AI', icon: Bot },
+  { id: 'ask', label: 'Ask', icon: CircleHelp },
   { id: 'card', label: 'Scorecard', icon: ClipboardList },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[]
 type Tab = (typeof TABS)[number]['id']
@@ -66,7 +67,7 @@ function LiveTitle() {
   const title = useMatch((s) => {
     const b = s.balls.at(-1)
     if (!s.game) return 'Krikbuzz Live'
-    return b ? `${b.battingTeam} ${b.score.runs}/${b.score.wickets} (${b.score.overs}) · Krikbuzz Live` : `${s.game.team1.code} vs ${s.game.team2.code} · Krikbuzz Live`
+    return b ? `${b.battingTeam} ${b.score.runs}/${b.score.wickets} (${b.score.overs}) | Krikbuzz Live` : `${s.game.team1.code} vs ${s.game.team2.code} | Krikbuzz Live`
   })
   useTitle(title)
   return null
@@ -79,7 +80,7 @@ function ChatBadge({ open }: { open: boolean }) {
   const count = useMatch((s) => (open ? 0 : s.chat.filter((m) => Date.parse(m.createdAt) > since).length))
   if (!count) return null
   return (
-    <span className="absolute -top-1.5 left-3 min-w-4 rounded-full bg-four px-1 text-center font-mono text-[10px] leading-4 font-bold text-black">
+    <span className="absolute -top-1.5 left-3 min-w-4 rounded-full bg-four px-1 text-center tabular text-[10px] leading-4 font-bold text-black">
       {count > 9 ? '9+' : count}
       <span className="sr-only"> new messages</span>
     </span>
@@ -238,6 +239,8 @@ export function MatchPage() {
       <main id="main" className="px-3 pt-3 pb-[calc(var(--tabs)+0.75rem)] sm:px-5 lg:pb-10">
         <OfflineBanner matchId={id} />
         {desktop ? <DesktopMatch id={id} /> : <TabbedMatch id={id} tab={tab} onTab={setTab} />}
+        {/* chat and Ask fill the screen on a phone, so there is no end of the page to put it at */}
+        {(desktop || (tab !== 'chat' && tab !== 'ask')) && <Footer className="mt-6 px-1 max-lg:max-w-2xl" />}
       </main>
     </div>
   )

@@ -103,7 +103,7 @@ export function ScoreStrip() {
         <span className="text-[0.75em] text-muted-foreground">/</span>
         <SplitFlap value={inn.wickets} className={inn.wickets ? 'text-wicket-soft' : undefined} />
       </span>
-      <span aria-hidden className="font-mono text-sm text-muted-foreground tabular">({inn.overs})</span>
+      <span aria-hidden className="tabular text-sm text-muted-foreground">({inn.overs})</span>
       <span className="relative ml-auto min-w-0 text-right text-xs leading-tight text-muted-foreground">
         {/* steps aside while the tag is there */}
         <span key={news?.id} className={cn('block', news && 'under-tag')}>
@@ -114,12 +114,12 @@ export function ScoreStrip() {
               <span className="block text-foreground">
                 Need <strong className="text-primary tabular">{inn.requiredRuns}</strong> off <strong className="tabular">{inn.ballsLeft}</strong>
               </span>
-              RRR <span className="font-mono tabular">{inn.requiredRate?.toFixed(2)}</span>
+              RRR <span className="tabular">{inn.requiredRate?.toFixed(2)}</span>
             </>
           ) : (
             <>
               <span className="block">
-                CRR <strong className="font-mono text-foreground tabular">{inn.runRate.toFixed(2)}</strong>
+                CRR <strong className="tabular text-foreground">{inn.runRate.toFixed(2)}</strong>
               </span>
               {ordinal(inn.innings)} innings
             </>
@@ -161,11 +161,11 @@ export function Scoreboard() {
   const rates = (
     <dl className={cn('flex shrink-0 items-baseline gap-x-2 text-sm', !narrow && 'text-base')}>
       <dt className="text-xs text-muted-foreground" title="Current run rate">CRR</dt>
-      <dd className="font-mono font-semibold tabular">{inn.runRate.toFixed(2)}</dd>
+      <dd className="tabular font-semibold">{inn.runRate.toFixed(2)}</dd>
       {inn.requiredRate != null && !complete && (
         <>
           <dt className="ml-2 text-xs text-muted-foreground" title="Required run rate">RRR</dt>
-          <dd className={cn('font-mono font-semibold tabular', inn.requiredRate > inn.runRate ? 'text-wicket-soft' : 'text-primary')}>{inn.requiredRate.toFixed(2)}</dd>
+          <dd className={cn('tabular font-semibold', inn.requiredRate > inn.runRate ? 'text-wicket-soft' : 'text-primary')}>{inn.requiredRate.toFixed(2)}</dd>
         </>
       )}
     </dl>
@@ -182,7 +182,7 @@ export function Scoreboard() {
           <span className="truncate font-medium text-foreground/80">
             {game.team1.name} <span className="text-muted-foreground">vs</span> {game.team2.name}
           </span>
-          <span className="hidden truncate sm:inline">Game {game.game} · {game.venue}</span>
+          <span className="ml-auto hidden truncate sm:inline">Game {game.game}, {game.venue}</span>
           {fromCache && <span className="shrink-0 rounded-full bg-six/15 px-2 py-0.5 font-semibold text-six">Saved copy</span>}
         </div>
 
@@ -192,7 +192,7 @@ export function Scoreboard() {
             <TeamBadge team={batting} />
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-muted-foreground">
-                {batting?.name ?? inn.battingTeam} · {ordinal(inn.innings)} innings
+                {batting?.name ?? inn.battingTeam}, {ordinal(inn.innings)} innings
               </p>
               <div className="mt-1 flex items-end gap-1 font-display leading-none font-black" aria-live="off">
                 <span className="sr-only">
@@ -203,7 +203,7 @@ export function Scoreboard() {
                   <span className="text-[0.75em] text-muted-foreground">/</span>
                   <SplitFlap value={inn.wickets} className={inn.wickets ? 'text-wicket-soft' : undefined} />
                 </span>
-                <span className={cn('ml-2 font-mono font-semibold text-muted-foreground', narrow ? 'text-lg' : 'text-xl')} aria-hidden>
+                <span className={cn('ml-2 font-sans font-semibold text-muted-foreground tabular', narrow ? 'text-lg' : 'text-xl')} aria-hidden>
                   ({inn.overs})
                 </span>
               </div>
@@ -223,19 +223,21 @@ export function Scoreboard() {
             </motion.p>
           ) : chasing ? (
             <motion.div key="chase" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl bg-white/6 px-3 py-2 text-sm">
-              <p>
+              <p className="flex flex-wrap items-baseline gap-x-3">
+                <span>
                 {!narrow && <strong className="text-foreground">{batting?.name} need </strong>}
                 {narrow && 'Need '}
                 <strong className="text-primary tabular">{inn.requiredRuns}</strong> off <strong className="tabular">{inn.ballsLeft}</strong> balls
-                <span className="text-muted-foreground"> · {first.battingTeam} {!narrow && 'made '}{first.runs}/{first.wickets}</span>
+                </span>
+                <span className="ml-auto text-muted-foreground tabular">{first.battingTeam} {!narrow && 'made '}{first.runs}/{first.wickets}</span>
               </p>
               {narrow && <div className="mt-1">{rates}</div>}
             </motion.div>
           ) : (
             <motion.div key="first" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
-              <p className="truncate">
-                {!narrow && `${bowling?.name} bowling · `}
-                {narrow ? 'Partnership' : 'partnership'} <span className="font-mono text-foreground">{inn.partnership.runs}</span> ({inn.partnership.balls})
+              {!narrow && <p className="truncate">{bowling?.name} bowling</p>}
+              <p className="shrink-0 tabular">
+                Partnership <span className="font-semibold text-foreground">{inn.partnership.runs}</span> ({inn.partnership.balls})
               </p>
               {narrow && rates}
             </motion.div>
@@ -252,7 +254,7 @@ export function Scoreboard() {
                     {b.name}
                     {b.onStrike && <span className="text-primary" aria-label="on strike"> *</span>}
                   </div>
-                  <div className="flex h-6 items-baseline justify-between gap-x-2 overflow-hidden font-mono leading-6 whitespace-nowrap text-muted-foreground tabular">
+                  <div className="flex h-6 items-baseline justify-between gap-x-2 overflow-hidden tabular leading-6 whitespace-nowrap text-muted-foreground">
                     <span>
                       <span className="text-base font-bold text-foreground">{b.runs}</span> ({b.balls})
                     </span>
@@ -272,7 +274,7 @@ export function Scoreboard() {
                     <span className="text-muted-foreground">Bowling </span>
                     <span className="font-semibold">{bowler.name}</span>
                   </span>
-                  <span className="shrink-0 font-mono tabular">
+                  <span className="shrink-0 tabular">
                     {bowler.wickets}-{bowler.runs} <span className="text-muted-foreground">({bowler.overs})</span>
                   </span>
                 </>
@@ -283,16 +285,16 @@ export function Scoreboard() {
           </div>
           {/* this over */}
           <div className="flex flex-col justify-center gap-2 sm:items-end">
-            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <span className="text-xs font-semibold text-muted-foreground">
               {last ? `Over ${last.over + 1}` : 'This over'}
-              {over.length > 0 && ` · ${overRuns} run${overRuns === 1 ? '' : 's'}`}
+              {over.length > 0 && `: ${overRuns} run${overRuns === 1 ? '' : 's'}`}
             </span>
             {/* one line, always the same height: wides and no-balls shrink the chips instead of pushing the page down */}
             <ol className="flex h-9 items-center gap-1.5" aria-label="Balls in this over">
               {over.map((b) => (
                 <li
                   key={b.seq}
-                  className={cn('grid aspect-square w-9 min-w-0 animate-in place-items-center rounded-full font-mono font-bold duration-200 zoom-in-50 fade-in', over.length > 8 ? 'text-[11px]' : 'text-sm', chipTone(b))}
+                  className={cn('grid aspect-square w-9 min-w-0 animate-in place-items-center rounded-full tabular font-bold duration-200 zoom-in-50 fade-in', over.length > 8 ? 'text-[11px]' : 'text-sm', chipTone(b))}
                   aria-label={`${b.label}: ${ballChip(b)}`}
                 >
                   {ballChip(b)}

@@ -1,4 +1,4 @@
-import { ArrowDown, Loader2, MessageCircle, Send, ShieldCheck } from 'lucide-react'
+import { ArrowDown, Loader2, Send } from 'lucide-react'
 import { motion, useAnimationControls } from 'motion/react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { api, ApiError, type ChatMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { PanelTitle } from './PanelTitle'
 
 const MAX = 5
 const WINDOW = 10_000
@@ -98,21 +99,18 @@ export function ChatPanel({ matchId, className }: { matchId: string; className?:
 
   return (
     <section aria-labelledby="chat-title" className={cn('panel flex min-h-0 flex-col rounded-3xl', className)}>
-      <div className="flex items-center justify-between px-5 pt-4 pb-2">
-        <h2 id="chat-title" className="flex items-center gap-2 text-base font-semibold tracking-tight">
-          <MessageCircle className="size-4 text-four" aria-hidden /> Fan chat
-        </h2>
-        <span className="flex items-center gap-1 text-[11px] text-muted-foreground" title="Every message is checked before anyone sees it">
-          <ShieldCheck className="size-3" aria-hidden /> Moderated
+      <div className="flex items-baseline justify-between px-5 pt-5 pb-3">
+        <PanelTitle id="chat-title">Fan chat</PanelTitle>
+        <span className="text-xs text-muted-foreground" title="Every message is checked before anyone sees it">
+          Moderated
         </span>
       </div>
 
       <div className="relative min-h-0 flex-1">
-        <div ref={list} onScroll={onScroll} className="scrollbar-thin h-full overflow-y-auto px-4" role="log" aria-live="polite" aria-label="Chat messages">
+        <div ref={list} onScroll={onScroll} className="scrollbar-thin h-full overflow-y-auto px-5" role="log" aria-live="polite" aria-label="Chat messages">
           {messages.length === 0 ? (
             <div className="grid h-full place-content-center justify-items-center gap-1 px-4 text-center">
-              <MessageCircle className="mb-2 size-9 text-white/25" strokeWidth={1.5} aria-hidden />
-              <p className="font-semibold">Quiet in the stands</p>
+              <p className="font-display text-xl font-extrabold">Quiet in the stands</p>
               <p className="text-sm text-muted-foreground">Start the noise.</p>
             </div>
           ) : (

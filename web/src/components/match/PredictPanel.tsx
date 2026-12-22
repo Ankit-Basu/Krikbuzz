@@ -1,4 +1,4 @@
-import { Check, Loader2, Lock, Target } from 'lucide-react'
+import { Check, Loader2, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { BUCKETS, type Ball, type Bucket } from '@shared/cricket'
 import ClickSpark from '@/components/bits/ClickSpark'
@@ -10,6 +10,7 @@ import { thisOver } from '@/lib/card'
 import { overKey, predict, rangeLabel, usePredictions } from '@/lib/predictions'
 import { nextPredictable, useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { PanelTitle } from './PanelTitle'
 
 const HINT: Record<Bucket, string> = { '0-5': 'Tight over', '6-10': 'Par over', '11+': 'Big over' }
 
@@ -58,10 +59,8 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
     <section aria-labelledby="predict-title" className={cn('panel relative overflow-hidden rounded-3xl p-5', className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 id="predict-title" className="flex items-center gap-2 text-base font-semibold tracking-tight">
-            <Target className="size-4 text-primary" aria-hidden /> Predict the over
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <PanelTitle id="predict-title">Predict the over</PanelTitle>
+          <p className="mt-1.5 text-sm text-muted-foreground">
             {target ? (
               <>
                 Runs in <strong className="text-foreground">over {target.over + 1}</strong>
@@ -72,9 +71,11 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
             )}
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-white/8 px-2.5 py-1 text-[11px] font-semibold text-foreground/80" title="10 points for the right range, 3 for the one next to it">
-          10 exact · 3 next
-        </span>
+        <p className="shrink-0 pt-0.5 text-right text-xs leading-relaxed text-muted-foreground">
+          <strong className="text-foreground">10 points</strong> spot on
+          <br />
+          <strong className="text-foreground">3 points</strong> one range off
+        </p>
       </div>
 
       <div className={cn('mt-3', !target && 'invisible')}>
@@ -128,7 +129,7 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
             <p className="min-w-0 flex-1 text-muted-foreground">
               Over {latest.over + 1} went for <strong className="text-foreground">{latest.runs}</strong>
             </p>
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 font-mono text-xs font-bold text-primary">{rangeLabel(latest.bucket)}</span>
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 tabular text-xs font-bold text-primary">{rangeLabel(latest.bucket)}</span>
           </>
         ) : (
           <p className="text-xs leading-snug text-muted-foreground">{user ? 'Your pick is tracked here, ball by ball, once its over begins.' : 'Pick a range to play. A guest pass takes one tap.'}</p>
@@ -141,7 +142,7 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
             <li
               key={p.id}
               className={cn(
-                'rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold',
+                'rounded-full px-2.5 py-1 tabular text-[11px] font-semibold',
                 p.status === 'won' && 'bg-primary/20 text-primary',
                 p.status === 'close' && 'bg-four/15 text-four',
                 (p.status === 'miss' || p.status === 'void') && 'bg-white/8 text-muted-foreground',
@@ -149,7 +150,7 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
               )}
               title={`Innings ${p.innings}, over ${p.over + 1}: ${rangeLabel(p.bucket)} (${p.status})`}
             >
-              Ov {p.over + 1} · {rangeLabel(p.bucket)} {p.status === 'void' ? 'void' : p.points != null ? `+${p.points}` : ''}
+              Ov {p.over + 1}: {rangeLabel(p.bucket)} {p.status === 'void' ? 'void' : p.points != null ? `+${p.points}` : ''}
             </li>
           ))}
         </ol>
@@ -174,7 +175,7 @@ function CallTracker({ call, over }: { call: Prediction; over: Ball[] }) {
           {runs} run{runs === 1 ? '' : 's'} {pending ? `after ${legal} of 6 balls` : 'in the over'}
         </span>
       </p>
-      {!pending && <span className="font-mono font-bold tabular">+{call.points ?? 0}</span>}
+      {!pending && <span className="tabular font-bold">+{call.points ?? 0}</span>}
     </>
   )
 }

@@ -53,7 +53,7 @@ export class PushService {
     if (!rows.length) return;
     const payload = JSON.stringify({
       title: `WICKET! ${ball.wicket.playerOut} is out`,
-      body: `${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets} (${ball.score.overs}) · ${ball.wicket.kind} b ${ball.bowler}`,
+      body: `${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets} (${ball.score.overs}), ${ball.wicket.kind} b ${ball.bowler}`,
       tag: `wicket-${ball.matchId}`,
       url: `/match/${ball.matchId}`,
     });

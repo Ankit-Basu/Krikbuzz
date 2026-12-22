@@ -1,6 +1,7 @@
 import { Eye, EyeOff, Loader2, Ticket } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
+import { Credit } from '@/components/Credit'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -68,7 +69,7 @@ export function AuthDialog() {
     <Dialog open={dialogOpen} onOpenChange={(o) => !o && closeDialog()}>
       <DialogContent className="panel panel-over max-h-[calc(100dvh-1.5rem)] overflow-y-auto border-white/10 sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold tracking-tight">Join the match</DialogTitle>
+          <DialogTitle className="font-display text-3xl leading-none font-extrabold tracking-wide">Join the match</DialogTitle>
           <DialogDescription>{dialogReason ?? 'Predict overs, climb the leaderboard and chat with other fans.'}</DialogDescription>
         </DialogHeader>
 
@@ -130,6 +131,7 @@ export function AuthDialog() {
             </Button>
           </form>
         </Tabs>
+        <Credit className="text-center" />
       </DialogContent>
     </Dialog>
   )

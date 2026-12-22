@@ -44,7 +44,7 @@ export function AdminPanel({ matchId }: { matchId: string }) {
       </SheetTrigger>
       <SheetContent className="panel panel-over overflow-y-auto border-white/10">
         <SheetHeader>
-          <SheetTitle className="text-lg font-semibold">Match control</SheetTitle>
+          <SheetTitle className="font-display text-3xl leading-none font-extrabold tracking-wide">Match control</SheetTitle>
           <SheetDescription>Runs the simulator for everyone watching this match. The server checks that you are an admin.</SheetDescription>
         </SheetHeader>
         <div className="grid gap-2 px-4 pb-6">

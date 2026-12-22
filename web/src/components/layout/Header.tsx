@@ -1,6 +1,7 @@
 import { LogOut, Shield, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Credit } from '@/components/Credit'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -59,6 +60,8 @@ export function Header({ children }: { children?: ReactNode }) {
                 <DropdownMenuItem onSelect={() => logout()}>
                   <LogOut className="size-4" /> Sign out
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <Credit className="px-2 py-1.5" />
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (

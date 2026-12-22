@@ -102,13 +102,13 @@ export function EventOverlay({ quiet = false }: { quiet?: boolean }) {
   const b = shown.ball
   const sub =
     shown.kind === 'WICKET' && b.wicket
-      ? `${b.wicket.playerOut} · ${dismissalText(b.wicket, b.bowler)}`
+      ? `${b.wicket.playerOut}, ${dismissalText(b.wicket, b.bowler)}`
       : shown.kind === 'FIFTY' || shown.kind === 'HUNDRED'
         ? `${b.batter} brings it up`
         : shown.kind === 'MATCH_END'
           ? (b.result ?? '')
           : shown.kind === 'INNINGS_END'
-            ? `${b.battingTeam} ${b.score.runs}/${b.score.wickets} · target ${b.score.runs + 1}`
+            ? `${b.battingTeam} ${b.score.runs}/${b.score.wickets}, target ${b.score.runs + 1}`
             : `${b.batter} off ${b.bowler}`
   const chars = c.word.split('')
 

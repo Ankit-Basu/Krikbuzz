@@ -42,7 +42,7 @@ neon.tech → New project → region **AWS Asia Pacific (Singapore)** → *Conne
 
 ## 2. Render (the app), 10 min plus the first build
 
-1. Go to **render.com** → sign up with **GitHub** → allow access to `Ankit-Basu/Krikbuzz` (a private repo is fine).
+1. Go to **render.com** → sign up with **GitHub** → allow access to this repo (it can be private).
 2. **New + → Blueprint** → pick the repo. Render reads `render.yaml`: one **free Docker web service** called `krikbuzz-live` in **Singapore**, health check `/api/health`.
 3. Fill in the secret values it asks for:
 
@@ -90,7 +90,7 @@ uptimerobot.com → *Add New Monitor* → HTTP(s) → URL `https://krikbuzz-live
 2. Check that the live link and the test logins in `README.md` work in an incognito window.
 3. Keep committing on later days (the checklist wants commits across the week).
 4. Submission form:
-   - **GitHub repo:** `https://github.com/Ankit-Basu/Krikbuzz`
+   - **GitHub repo:** the address of your repo, once it is public
    - **Live link:** your Render URL
    - **What you built, in 3 lines:** the blurb at the top of `README.md` (477 characters, limit 600)
 

@@ -47,8 +47,8 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
 
   return (
     <figure ref={figure} className="relative">
-      <figcaption id={`${id}-cap`} className="mb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {title} · runs per over
+      <figcaption id={`${id}-cap`} className="mb-1 text-xs font-semibold text-muted-foreground">
+        {title}, runs per over
       </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -65,7 +65,7 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="currentColor" className="text-white/8" strokeWidth={1} />
-            <text x={PAD.l - 5} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground font-mono text-[10px]">
+            <text x={PAD.l - 5} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground tabular text-[10px]">
               {t}
             </text>
           </g>
@@ -96,7 +96,7 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
               {/* hit target: full slot height, bigger than the mark */}
               {r != null && <rect x={PAD.l + i * slot} y={PAD.t - 12} width={slot} height={plotH + 12} fill="transparent" onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} />}
               {(i === 0 || (i + 1) % 5 === 0) && (
-                <text x={x + barW / 2} y={H - 6} textAnchor="middle" className="fill-muted-foreground font-mono text-[10px]">
+                <text x={x + barW / 2} y={H - 6} textAnchor="middle" className="fill-muted-foreground tabular text-[10px]">
                   {i + 1}
                 </text>
               )}
@@ -114,7 +114,7 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
           <div className="font-semibold">Over {tip.over + 1}</div>
           <div className="text-muted-foreground">
             {tip.runs} run{tip.runs === 1 ? '' : 's'}
-            {tip.w ? ` · ${tip.w} wicket${tip.w > 1 ? 's' : ''}` : ''}
+            {tip.w ? `, ${tip.w} wicket${tip.w > 1 ? 's' : ''}` : ''}
           </div>
         </div>
       )}
@@ -123,7 +123,7 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
       </p>
       <details className="mt-1 text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none">View as table</summary>
-        <table className="mt-2 w-full text-left font-mono">
+        <table className="mt-2 w-full text-left tabular">
           <thead>
             <tr>
               <th className="font-medium">Over</th>

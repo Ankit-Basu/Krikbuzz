@@ -1,4 +1,3 @@
-import { Crown, Medal, Trophy } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { initials } from '@/components/layout/Header'
@@ -7,6 +6,7 @@ import { useAuth } from '@/lib/auth'
 import { matchEvents } from '@/lib/socket'
 import { useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { PanelTitle } from './PanelTitle'
 
 export function Leaderboard({ matchId, className }: { matchId: string; className?: string }) {
   const rows = useMatch((s) => s.leaderboard)
@@ -31,25 +31,9 @@ export function Leaderboard({ matchId, className }: { matchId: string; className
 
   return (
     <section aria-labelledby="lb-title" className={cn('panel rounded-3xl p-5', className)}>
-      <h2 id="lb-title" className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight">
-        <Trophy className="size-4 text-six" aria-hidden /> Leaderboard
-      </h2>
+      <PanelTitle id="lb-title" className="mb-4">Leaderboard</PanelTitle>
       {rows.length === 0 ? (
-        <div>
-          <p className="text-sm text-muted-foreground">Nobody has scored in this match yet. First place is open.</p>
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-            {[
-              [10, 'right range'],
-              [3, 'one range off'],
-              [0, 'anything else'],
-            ].map(([points, what]) => (
-              <div key={what} className="flex flex-col rounded-xl bg-white/5 px-2 py-2.5">
-                <dt className="order-2 text-[11px] text-muted-foreground">{what}</dt>
-                <dd className="font-display text-2xl leading-tight font-black">{points}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        <p className="text-sm text-muted-foreground">Nobody has scored in this match yet. The first right call takes the lead.</p>
       ) : (
         <ol className="flex flex-col gap-1.5" aria-label="Top fans by points">
           <AnimatePresence initial={false}>
@@ -62,9 +46,8 @@ export function Leaderboard({ matchId, className }: { matchId: string; className
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                 className={cn('flex items-center gap-3 rounded-xl px-3 py-2', r.userId === user?.id ? 'bg-primary/12 ring-1 ring-primary/35' : 'bg-white/5')}
               >
-                <span className="w-6 text-center font-display text-lg font-black tabular" aria-label={`Rank ${r.rank}`}>
-                  {r.rank === 1 ? <Crown className="mx-auto size-4 text-six" aria-hidden /> : r.rank <= 3 ? <Medal className={cn('mx-auto size-4', r.rank === 2 ? 'text-slate-300' : 'text-amber-600')} aria-hidden /> : r.rank}
-                  {r.rank <= 3 && <span className="sr-only">{r.rank}</span>}
+                <span className={cn('w-6 text-center font-display text-2xl leading-none font-black tabular', ['', 'text-six', 'text-slate-200', 'text-amber-500'][r.rank] ?? 'text-muted-foreground')} aria-label={`Rank ${r.rank}`}>
+                  {r.rank}
                 </span>
                 <span className="grid size-7 place-items-center rounded-full bg-secondary text-[10px] font-bold" aria-hidden>
                   {initials(r.name)}
@@ -76,7 +59,7 @@ export function Leaderboard({ matchId, className }: { matchId: string; className
                 <span className="hidden text-xs text-muted-foreground sm:inline lg:max-xl:hidden" title="Predictions with the right range, and one range off">
                   {r.correct} exact, {r.close} close
                 </span>
-                <span className="font-mono text-sm font-bold tabular">{r.points}</span>
+                <span className="tabular text-sm font-bold">{r.points}</span>
               </motion.li>
             ))}
           </AnimatePresence>
@@ -87,7 +70,7 @@ export function Leaderboard({ matchId, className }: { matchId: string; className
           <span>
             You are <strong>#{me.rank}</strong>
           </span>
-          <span className="font-mono font-bold">{me.points} pts</span>
+          <span className="tabular font-bold">{me.points} pts</span>
         </div>
       )}
     </section>

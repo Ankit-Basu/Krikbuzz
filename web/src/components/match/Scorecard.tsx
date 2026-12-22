@@ -1,10 +1,10 @@
-import { ClipboardList } from 'lucide-react'
 import { memo, useDeferredValue, useMemo, useState } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ordinal, useGameCard } from '@/lib/card'
 import { useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { PanelTitle } from './PanelTitle'
 import type { Ball } from '@shared/cricket'
 import { Manhattan } from './Manhattan'
 
@@ -40,14 +40,12 @@ const ScorecardTables = memo(function ScorecardTables({ derived, balls, classNam
 
   return (
     <section aria-labelledby="card-title" className={cn('panel rounded-3xl p-5', className)}>
-      <h2 id="card-title" className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight">
-        <ClipboardList className="size-4 text-four" aria-hidden /> Scorecard
-      </h2>
+      <PanelTitle id="card-title" className="mb-4">Scorecard</PanelTitle>
       <Tabs value={tab ?? String(liveInnings)} onValueChange={setTab}>
-        <TabsList className="mb-3">
+        <TabsList className={cn('mb-3', card.innings.length < 2 && 'hidden')}>
           {card.innings.map((i) => (
             <TabsTrigger key={i.innings} value={String(i.innings)} className="gap-1.5">
-              {teams[i.battingTeam]?.code ?? i.battingTeam} <span className="font-mono text-xs opacity-70">{i.runs}/{i.wickets}</span>
+              {teams[i.battingTeam]?.code ?? i.battingTeam} <span className="tabular text-xs opacity-70">{i.runs}/{i.wickets}</span>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -59,10 +57,10 @@ const ScorecardTables = memo(function ScorecardTables({ derived, balls, classNam
             <TabsContent key={inn.innings} value={String(inn.innings)} className="space-y-5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <p className="text-sm text-muted-foreground">
-                  {team?.name} · {ordinal(inn.innings)} innings{inn.target ? ` · target ${inn.target}` : ''}
+                  {team?.name}, {ordinal(inn.innings)} innings{inn.target ? `, target ${inn.target}` : ''}
                 </p>
                 <p className="font-display text-2xl font-black whitespace-nowrap">
-                  {inn.runs}/{inn.wickets} <span className="font-mono text-sm font-normal text-muted-foreground">({inn.overs} ov, RR {inn.runRate.toFixed(2)})</span>
+                  {inn.runs}/{inn.wickets} <span className="font-sans text-sm font-normal text-muted-foreground tabular">({inn.overs} ov, RR {inn.runRate.toFixed(2)})</span>
                 </p>
               </div>
 
@@ -89,18 +87,18 @@ const ScorecardTables = memo(function ScorecardTables({ derived, balls, classNam
                           </span>
                           <span className="block text-xs text-muted-foreground">{b.status === 'batting' ? 'not out' : b.dismissal}</span>
                         </th>
-                        <td className="px-2 py-1.5 text-right font-mono font-bold tabular">{b.runs}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular text-muted-foreground">{b.balls}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular">{b.fours}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular">{b.sixes}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular text-muted-foreground">{b.strikeRate.toFixed(1)}</td>
+                        <td className="px-2 py-1.5 text-right tabular font-bold">{b.runs}</td>
+                        <td className="px-2 py-1.5 text-right tabular text-muted-foreground">{b.balls}</td>
+                        <td className="px-2 py-1.5 text-right tabular">{b.fours}</td>
+                        <td className="px-2 py-1.5 text-right tabular">{b.sixes}</td>
+                        <td className="px-2 py-1.5 text-right tabular text-muted-foreground">{b.strikeRate.toFixed(1)}</td>
                       </tr>
                     ))}
                     <tr className="border-t border-white/8 text-muted-foreground">
                       <th scope="row" className="px-2 py-1.5 text-left font-normal">
                         Extras <span className="text-xs">(wd {inn.extras.wides}, nb {inn.extras.noBalls}, b {inn.extras.byes}, lb {inn.extras.legByes})</span>
                       </th>
-                      <td className="px-2 py-1.5 text-right font-mono tabular">{inn.extras.total}</td>
+                      <td className="px-2 py-1.5 text-right tabular">{inn.extras.total}</td>
                       <td colSpan={4} />
                     </tr>
                   </tbody>
@@ -115,7 +113,7 @@ const ScorecardTables = memo(function ScorecardTables({ derived, balls, classNam
               {inn.fallOfWickets.length > 0 && (
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   <span className="font-semibold text-foreground/80">Fall of wickets: </span>
-                  {inn.fallOfWickets.map((f) => `${f.runs}-${f.wicket} (${f.player}, ${f.overs})`).join(' · ')}
+                  {inn.fallOfWickets.map((f) => `${f.runs}-${f.wicket} (${f.player}, ${f.overs})`).join(', ')}
                 </p>
               )}
 
@@ -138,11 +136,11 @@ const ScorecardTables = memo(function ScorecardTables({ derived, balls, classNam
                         <th scope="row" className="px-2 py-1.5 text-left font-semibold">
                           {b.name}
                         </th>
-                        <td className="px-2 py-1.5 text-right font-mono tabular">{b.overs}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular">{b.maidens}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular">{b.runs}</td>
-                        <td className="px-2 py-1.5 text-right font-mono font-bold tabular">{b.wickets}</td>
-                        <td className="px-2 py-1.5 text-right font-mono tabular text-muted-foreground">{b.economy.toFixed(2)}</td>
+                        <td className="px-2 py-1.5 text-right tabular">{b.overs}</td>
+                        <td className="px-2 py-1.5 text-right tabular">{b.maidens}</td>
+                        <td className="px-2 py-1.5 text-right tabular">{b.runs}</td>
+                        <td className="px-2 py-1.5 text-right tabular font-bold">{b.wickets}</td>
+                        <td className="px-2 py-1.5 text-right tabular text-muted-foreground">{b.economy.toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>

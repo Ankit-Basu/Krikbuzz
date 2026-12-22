@@ -1,4 +1,4 @@
-import { Bot, ChevronDown, Radio } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ballChip, type Ball } from '@shared/cricket'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { chipTone, describeBall } from '@/lib/card'
 import { prefersReducedMotion } from '@/lib/device'
 import { useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { PanelTitle } from './PanelTitle'
 import { SummaryCards } from './SummaryCards'
 
 /** New lines fade in; an upgraded (AI) line swaps in place the same way. */
@@ -33,8 +34,8 @@ const BallRow = memo(function BallRow({ b, fresh, older }: { b: Ball; fresh: boo
       )}
     >
       <div className="flex flex-col items-center gap-1">
-        <span className="font-mono text-xs text-muted-foreground tabular">{b.label}</span>
-        <span className={cn('grid place-items-center rounded-full font-mono font-bold', big ? 'size-9 text-sm' : 'size-8 text-xs', chipTone(b))}>{ballChip(b)}</span>
+        <span className="tabular text-xs text-muted-foreground">{b.label}</span>
+        <span className={cn('grid place-items-center rounded-full tabular font-bold', big ? 'size-9 text-sm' : 'size-8 text-xs', chipTone(b))}>{ballChip(b)}</span>
       </div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 text-sm">
@@ -42,7 +43,7 @@ const BallRow = memo(function BallRow({ b, fresh, older }: { b: Ball; fresh: boo
             {b.bowler} <span className="font-normal text-muted-foreground">to</span> {b.batter}
           </span>
           {b.freeHit && <span className="rounded bg-six/15 px-1.5 text-[10px] font-bold text-six uppercase">Free hit</span>}
-          <span className="ml-auto font-mono text-xs text-muted-foreground tabular">
+          <span className="ml-auto tabular text-xs text-muted-foreground">
             <span className="hidden sm:inline">{b.battingTeam} </span>
             {b.score.runs}/{b.score.wickets}
           </span>
@@ -50,16 +51,10 @@ const BallRow = memo(function BallRow({ b, fresh, older }: { b: Ball; fresh: boo
         <p className="mt-0.5 text-sm leading-relaxed text-foreground/85">
           {c ? (
             <>
-              {c.source === 'ai' && (
-                <span className="mr-1.5 rounded bg-white/8 px-1 py-px align-[1px] font-mono text-[10px] text-muted-foreground" title="Written by AI from this ball's data, then checked">
-                  AI
-                </span>
-              )}
               <LineText text={c.text} animate={fresh} />
             </>
           ) : (
             <span className="flex items-center gap-2 text-muted-foreground">
-              <Bot className="size-3.5" aria-hidden />
               <span className="typing-placeholder h-3 w-40 rounded-full" aria-hidden />
               <span className="sr-only">Commentary loading</span>
             </span>
@@ -75,7 +70,7 @@ function OverDivider({ b, runs }: { b: Ball; runs: number }) {
     <li className="flex items-center gap-3 px-1 py-1 text-xs text-muted-foreground" aria-label={`End of over ${b.over + 1}, ${runs} runs`}>
       <span className="h-px flex-1 bg-white/10" />
       <span className="rounded-full bg-white/8 px-2.5 py-1 font-semibold">
-        End of over {b.over + 1} · <span className="text-foreground">{runs} run{runs === 1 ? '' : 's'}</span> · {b.battingTeam} {b.score.runs}/{b.score.wickets}
+        End of over {b.over + 1}: <span className="text-foreground">{runs} run{runs === 1 ? '' : 's'}</span>, {b.battingTeam} {b.score.runs}/{b.score.wickets}
       </span>
       <span className="h-px flex-1 bg-white/10" />
     </li>
@@ -146,15 +141,10 @@ export function LiveFeed({ className }: { className?: string }) {
 
   return (
     <section aria-labelledby="feed-title" className={cn('panel flex min-h-0 flex-col rounded-3xl', className)}>
-      <div className="flex items-center justify-between px-5 pt-4 pb-2">
-        <h2 id="feed-title" className="flex items-center gap-2 text-base font-semibold tracking-tight whitespace-nowrap">
-          <Radio className="size-4 text-primary" aria-hidden /> Ball by ball
-        </h2>
-        <span className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
-          <Bot className="size-3.5" aria-hidden />
-          <span>
-            AI<span className="max-[389px]:hidden"> commentary</span>, fact-checked
-          </span>
+      <div className="flex items-baseline justify-between gap-3 px-5 pt-5 pb-3">
+        <PanelTitle id="feed-title">Ball by ball</PanelTitle>
+        <span className="truncate text-xs text-muted-foreground" title="Written from each ball's own data. A line that mentions a number or a player who isn't in it is thrown out.">
+          AI commentary, checked
         </span>
       </div>
       {/* on desktop the feed has a fixed height, so it can be its own layout root: a new ball never re-lays-out the page */}

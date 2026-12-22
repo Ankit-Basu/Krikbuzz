@@ -1,4 +1,6 @@
-# Krikbuzz Live · Architecture
+# Krikbuzz Live: architecture
+
+Made by Ankit Basu.
 
 One deployable Node service serves the API, the WebSocket hub and the built React client. Postgres is the source of truth; Redis is optional and only needed to run more than one instance.
 

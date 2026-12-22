@@ -4,6 +4,8 @@
 
 **Every ball. Every fan.** A real-time cricket match centre with grounded AI.
 
+Made by **Ankit Basu**
+
 **Live: [krikbuzz-live-b6if.onrender.com](https://krikbuzz-live-b6if.onrender.com)** · [Live match](https://krikbuzz-live-b6if.onrender.com/match/demo) · [Architecture](./ARCHITECTURE.md) · [Deploy guide](./DEPLOY.md)
 
 </div>
@@ -137,18 +139,20 @@ Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon
 | Chart colours | Claude Code dataviz validator | Manhattan bar colour `#82ad22` validated for lightness band and contrast on the dark surface |
 | In-product commentary, Ask, moderation, summaries | **Groq** `openai/gpt-oss-20b` (commentary, moderation) and `openai/gpt-oss-120b` (Ask, summaries), reasoning effort low, keys rotated | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies and a mock provider to prove invented numbers are rejected and 429s fail over to the next key, then to the other model. Verified live: per-over commentary, long-tail Ask, LLM moderation blocking regional hate the rules missed |
 | UI building blocks | shadcn/ui, tweakcn (Graphite theme), ReactBits | shadcn/ui installed via its registry CLI and themed. ReactBits components read first, then rewritten as small versions that keep the idea and drop what this app doesn't need (see Design) |
-| Stadium picture | Claude Code + Blender (Python) | The scene is code (`tools/stadium/render.py`), so every measurement in it can be checked; no image generator was used |
+| Stadium and players | Claude Code + Blender (Python) | Both are code (`tools/stadium/`), so every measurement and pose can be checked; no image generator and no downloaded 3D models |
 | Finding UI lag | Claude Code + Chrome tracing | Traced the match page at 4x CPU slowdown, fixed what the trace showed, and compared the old and new builds on the same seeded match (numbers under Design) |
 
 ## Design: a seat behind the stumps
 
-**The landing page is a night match, and it is the live one.** You stand behind the stumps in a floodlit stadium. The current score is on the big screen in the stand. When a ball is bowled in the demo match, it is bowled here too: it comes down the pitch, bounces, and goes where the result says, along the ground for four, into the crowd for six, onto the stumps when someone is bowled. On a boundary or a wicket the LED boards round the ground light up, cameras flash in the crowd, the big screen calls it, and the stumps glow for a wicket that breaks them. The score changes when the ball arrives, not before. (The feed says what happened, not where the ball pitched, so line, length and direction are picked from the ball's number.) Further down, the six features are one over on a pitch map.
+**The landing page is a night match, and it is the live one.** You stand behind the stumps in a floodlit stadium. The current score is on the big screen in the stand. When a ball is bowled in the demo match, it is bowled here too: the bowler runs in, the ball comes down the pitch and bounces, the batter drives, blocks or leaves it, and it goes where the result says, along the ground for four, into the crowd for six, onto the stumps when someone is bowled. Batter and bowler wear the colours of the two teams and swap at the innings break. On a boundary or a wicket the LED boards round the ground light up, cameras flash in the crowd, the big screen calls it, and the stumps glow for a wicket that breaks them. The score changes when the ball arrives, not before. (The feed says what happened, not where the ball pitched, so line, length and direction are picked from the ball's number.) Further down, the six features are one over on a pitch map.
 
-**How it stays light.** The stadium is a picture, not a 3D scene in the browser. `tools/stadium/render.py` builds the ground in Blender from real measurements (pitch, creases, stumps, boundary) and renders it once. `web/src/lib/stadium.ts` knows where that camera stood, so a few lines of maths put the ball, the score and the lights in the right place on top of the picture. No WebGL, no 3D library. It pauses when the tab is hidden or the page is scrolled past it, and "reduce motion" turns it off.
+**How it stays light.** The stadium is a picture, not a 3D scene in the browser. `tools/stadium/render.py` builds the ground in Blender from real measurements (pitch, creases, stumps, boundary) and renders it once. `web/src/lib/stadium.ts` knows where that camera stood, so a few lines of maths put the ball, the score and the lights in the right place on top of the picture. No WebGL, no 3D library.
+
+**The players are pictures too.** `tools/stadium/players.py` builds a cricketer from joints and cloth, poses him frame by frame (stance, drive, block; run-up, action, follow-through) and renders 80 small see-through frames with the stadium's own camera and floodlights, so perspective, light and shadows match. The page packs them on one sheet, paints the kit once per innings, and then each frame is a copy of a few hundred pixels (`web/src/lib/ground.ts`). Umpire and fielders are drawn once and left alone. Between balls nothing runs at all. Everything pauses when the tab is hidden or the page is scrolled past it, and "reduce motion" turns it off.
 
 **Glass panels.** On the landing page, a few panes blur what is really behind them. The match page has many panels and new data every 2.5 seconds, so nothing is blurred live there: its backdrop is a picture that is already out of focus, and see-through panels over it look like frosted glass at no cost.
 
-**Type and colour.** Panel headings are plain sentence case; the condensed display face is kept for scores. AI-written text carries a small "AI" tag instead of sparkle icons, and appears without typewriter effects. Big moments on the match page are full-screen GSAP timelines for SIX and WICKET and a lower third for FOUR. Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold; Big Shoulders Display, Inter and JetBrains Mono, all self-hosted for offline use. Theme tokens started from the tweakcn **Graphite** preset and can be pasted back into tweakcn.com to keep editing.
+**Type and colour.** Scores and headings share the condensed lettering of a scoreboard; everything else is Inter, with figures of even width so numbers don't jump. AI-written text is labelled in words, without sparkle icons or typewriter effects. Big moments on the match page are full-screen GSAP timelines for SIX and WICKET and a lower third for FOUR. Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold; Big Shoulders Display and Inter, both self-hosted for offline use. Theme tokens started from the tweakcn **Graphite** preset and can be pasted back into tweakcn.com to keep editing.
 
 **ReactBits, where it does a job.** Each one tells you something about the match, and lives in `web/src/components/bits/`:
 
@@ -188,8 +192,8 @@ web/src/
   lib/                   API client, zustand stores, WebSocket hook, offline cache
   components/match/      scoreboard, feed, predictions, leaderboard, chat, ask, scorecard, overlays
   components/bits/       ReactBits adaptations  components/ui/  shadcn/ui
-  components/Stadium.tsx + lib/stadium.ts   the ground on the landing page and the ball bowled in it
-tools/stadium/           Blender scene and image export (only needed to change the picture)
+  components/Stadium.tsx, lib/stadium.ts, lib/ground.ts, lib/players.ts   the ground on the landing page, and the ball bowled in it
+tools/stadium/           Blender scenes for the ground and the players (only needed to change the pictures)
 scripts/                 load test, icon generator
 ```
 

@@ -31,7 +31,7 @@ export function ConnectionPill() {
       >
         {conn === 'offline' ? <WifiOff className="size-3.5" /> : <span className={cn('size-2 rounded-full bg-current', live ? 'live-dot' : 'animate-pulse')} />}
         <span className="max-sm:hidden">{LABEL[conn]}</span>
-        {live && latency != null && <span className="font-mono font-normal opacity-70">{latency}ms</span>}
+        {live && latency != null && <span className="tabular font-normal opacity-70">{latency}ms</span>}
       </span>
     </div>
   )

@@ -5,7 +5,6 @@
 
 @theme inline {
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
     --font-serif: Georgia, serif;
     --font-display: 'Big Shoulders Display Variable', 'Inter Variable', sans-serif;
     --color-four: var(--four);

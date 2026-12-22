@@ -1,6 +1,5 @@
 import '@fontsource-variable/inter'
 import '@fontsource-variable/big-shoulders-display'
-import '@fontsource-variable/jetbrains-mono'
 import './index.css'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'

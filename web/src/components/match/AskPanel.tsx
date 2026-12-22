@@ -1,4 +1,4 @@
-import { BadgeCheck, Ban, Bot, Loader2, Mic, MicOff, SendHorizonal, Volume2 } from 'lucide-react'
+import { Loader2, Mic, MicOff, SendHorizonal, Volume2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
@@ -8,13 +8,14 @@ import { api, ApiError, type AskResponse } from '@/lib/api'
 import { prefersReducedMotion, speak, speechRecognition } from '@/lib/device'
 import { useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { PanelTitle } from './PanelTitle'
 
 const SUGGESTIONS = ['Who is the top scorer?', 'What is the required run rate?', 'Who is bowling?', 'How many sixes so far?', 'Best bowling figures?', 'Who will win?']
 
 const SOURCE = {
-  rules: { icon: BadgeCheck, label: 'From match data', tone: 'text-primary bg-primary/12' },
-  llm: { icon: Bot, label: 'AI answer · numbers verified', tone: 'text-four bg-four/12' },
-  refusal: { icon: Ban, label: 'Not in the data', tone: 'text-six bg-six/12' },
+  rules: { label: 'From the scorecard', tone: 'text-primary' },
+  llm: { label: 'Worded by AI, numbers checked', tone: 'text-four' },
+  refusal: { label: 'Not in the data', tone: 'text-six' },
 } as const
 
 export function AskPanel({ matchId, className }: { matchId: string; className?: string }) {
@@ -80,17 +81,14 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
 
   return (
     <section aria-labelledby="ask-title" className={cn('panel flex min-h-0 flex-col rounded-3xl', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-5 pt-4 pb-2">
-        <h2 id="ask-title" className="flex items-center gap-2 text-base font-semibold tracking-tight whitespace-nowrap">
-          <Bot className="size-4 text-primary" aria-hidden /> Ask the match
-        </h2>
-        <span className="text-[11px] text-muted-foreground">Answers only from live data</span>
+      <div className="px-5 pt-5 pb-3">
+        <PanelTitle id="ask-title">Ask the match</PanelTitle>
       </div>
 
-      <div ref={scroller} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-4" aria-live="polite">
+      <div ref={scroller} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-5" aria-live="polite">
         {turns.length === 0 ? (
-          <div className="py-4">
-            <p className="mb-3 text-sm text-muted-foreground">Ask anything about this match. If the data can't answer it, I'll say so instead of guessing.</p>
+          <div className="pt-1 pb-4">
+            <p className="mb-4 text-sm text-muted-foreground">Answers come from the stored scorecard. If it isn't in there, you'll be told so instead of getting a guess.</p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (
                 <button key={s} type="button" onClick={() => void ask(s)} className="rounded-full border border-white/14 bg-white/6 px-3 py-2 text-left text-xs transition-colors hover:border-primary/60 hover:bg-primary/12">
@@ -124,12 +122,10 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
                           <p className="text-sm leading-relaxed text-foreground">{t.a.answer}</p>
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             {src && (
-                              <span className={cn('flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', src.tone)}>
-                                <src.icon className="size-3" aria-hidden /> {src.label}
-                              </span>
+                              <span className={cn('text-xs font-semibold', src.tone)}>{src.label}</span>
                             )}
                             {t.a.facts.slice(0, 3).map((f) => (
-                              <span key={f} className="rounded-full bg-white/8 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                              <span key={f} className="rounded-full bg-white/8 px-2 py-0.5 tabular text-[11px] text-muted-foreground">
                                 {f}
                               </span>
                             ))}
