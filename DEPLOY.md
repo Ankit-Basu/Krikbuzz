@@ -21,7 +21,7 @@ The demo match writes a ball every 2.5 s, so the database never goes idle.
 | Neon | 100 CU-hours/month; always-on needs about 186 | ❌ compute runs out around mid-January |
 | Render Postgres | expires 30 days after creation | ❌ |
 
-The app keeps the balls of the last 12 games (`RETAIN_GAMES`), about 8 hours of play and a few MB. It also caches hot reads to stay well inside the egress allowance.
+The app keeps the balls of the last 4 games (`RETAIN_GAMES`), under 3 hours of play and a few MB. It also caches hot reads to stay well inside the egress allowance.
 
 ---
 
@@ -81,7 +81,7 @@ New + → **Web Service** → the repo → Language **Docker** → Region **Sing
 
 ## 3. Vercel (optional copy of the web app)
 
-The Render URL already serves the whole app (web, API and WebSocket on one origin), and that's the link to submit. There is also a copy of the **web app** at **https://krikbuzz-live-tau.vercel.app**, which talks to the same Render API and WebSocket, so both show the same match.
+The Render URL already serves the whole app (web, API and WebSocket on one origin), and that's the link to submit. There is also a copy of the **web app** at **https://krikbuzz-live-ab.vercel.app**, which talks to the same Render API and WebSocket, so both show the same match.
 
 Don't submit the Vercel link: `/ws` doesn't work on it. Vercel's rewrites pass plain requests on to Render but drop the WebSocket upgrade (tested 22 Dec 2026: 404 instead of 101), so the page opens its socket straight to Render and a client pointed at `wss://…vercel.app/ws` can't connect.
 
@@ -89,7 +89,7 @@ To set it up again:
 
 1. **vercel.com** → *Add New → Project* → import `Ankit-Basu/Krikbuzz`. Leave Framework as **Other**; `vercel.json` sets the build and the Render address the app talks to. If your Render address differs, change it in `vercel.json` (two places).
 2. **Deploy**.
-3. Put the address Vercel gives you in `CORS_ORIGINS` in `render.yaml` and push. Every push to `main` then redeploys both.
+3. Put every address Vercel gives you in `CORS_ORIGINS` in `render.yaml` and push (one `*` may stand for the changing part of a preview address). An address that isn't listed loads the page but gets no data. Every push to `main` then redeploys both.
 
 ## 4. UptimeRobot (optional, 2 min)
 
@@ -98,19 +98,20 @@ uptimerobot.com → *Add New Monitor* → HTTP(s) → URL `https://krikbuzz-live
 ## 5. Before you submit
 
 1. **Make the repo public:** GitHub → Settings → General → *Danger Zone* → Change visibility → Public. No secrets are in the history (`.env` is git-ignored; keys live only in Render).
-2. In `README.md`, replace the live-link placeholder and add the live admin and fan passwords you chose.
+2. Check that the live link and the test logins in `README.md` work in an incognito window.
 3. Keep committing on later days (the checklist wants commits across the week).
 4. Submission form:
    - **GitHub repo:** `https://github.com/Ankit-Basu/Krikbuzz`
    - **Live link:** your Render URL
-   - **What you built, in 3 lines:** the blurb at the top of `README.md` (451 characters)
+   - **What you built, in 3 lines:** the blurb at the top of `README.md` (477 characters, limit 600)
 
 ## What to watch until 31 Jan
 
 | Thing | Where | What happens at the limit |
 |---|---|---|
 | Groq daily quota (about 100 requests/day per key on the free tier) | `GET /api/status` → `llm.keys[].remainingToday` | Commentary falls back to grounded template lines; Ask and moderation keep a reserved slice (`LLM_COMMENTARY_RESERVE`) and then fall back to rules |
-| Supabase storage | Supabase → Reports | Retention keeps the last 12 games; lower `RETAIN_GAMES` if needed |
+| Supabase storage | Supabase → Reports | Retention keeps the last 4 games; lower `RETAIN_GAMES` if needed |
+| **Render data out** | Render → Billing | 5 GB a month. Without a payment method, going over **suspends the service until the next month**. A client that asks for the whole history (`since=0`) gets every kept ball, which is why only 4 games are kept. Don't leave load tests running |
 | Render hours | Render → Billing | 744 of 750 used in a 31-day month, so one service only |
 
 ## Scaling demo (G1), local only

@@ -74,7 +74,7 @@ With Docker: `docker compose up --build` starts **2 app instances + Redis + Post
 | `LLM_PROVIDER` / `LLM_API_KEYS` | `groq` / – | Any OpenAI-compatible provider (`groq`, `gemini`, `openrouter`, `openai`, `custom` + `LLM_BASE_URL`). Several comma-separated keys are **rotated** (round-robin, failover on 429/401, daily quota read per key and model from the rate-limit headers). Groq counts limits per organisation, so keys from one account share a quota. No key → deterministic, grounded fallbacks |
 | `LLM_COMMENTARY_MODE` | `over` | `over`: instant template line per ball, then one AI call per over rewrites all its lines (6× fewer requests) · `ball` · `off` |
 | `LLM_COMMENTARY_RESERVE` | `30` | Daily requests per key that commentary may not use (kept for Ask, moderation, summaries) |
-| `RETAIN_GAMES` | `12` | Keep the balls of the last N games of the looping match (free-tier storage) |
+| `RETAIN_GAMES` | `4` | Keep the balls of the last N games of the looping match (free-tier storage) |
 | `VITE_API_ORIGIN` / `CORS_ORIGINS` | – | For the copy of the web app on Vercel; set in `vercel.json` and `render.yaml` |
 | `BALL_INTERVAL_MS` | `2500` | Simulator cadence (clamped 300–3000) |
 | `CHAT_RATE_MAX` / `CHAT_RATE_WINDOW_MS` | `5` / `10000` | Chat rate limit |
@@ -105,12 +105,12 @@ Extras: `GET /api/matches/:id` (snapshot), `/scorecard`, `/summaries`, `/predict
 ## Tests
 
 ```bash
-npm test                                  # 63 tests: engine, AI guardrails, key rotation, contract, WebSocket
+npm test                                  # 65 tests: engine, AI guardrails, key rotation, contract, WebSocket
 npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 ```
 
 - **Contract tests** (`server/test/api.test.ts`) hit the exact endpoints above on a real in-memory Postgres (PGlite): auth and roles, `since` replay, scoreboard maths, prediction lock, duplicate and scoring, chat 422/429, Ask grounding and refusal, admin-only simulate.
-- **WebSocket tests** (`server/test/ws.test.ts`): fan-out order, reconnect replay from the ring and from the DB, balls bowled *during* a replay (queued + de-duplicated), bad input rejection.
+- **WebSocket tests** (`server/test/ws.test.ts`): fan-out order, reconnect replay from the ring and from the DB, and from the ring alone after old games are pruned, balls bowled *during* a replay (queued + de-duplicated), bad input rejection.
 - **Engine tests** play full seeded games and assert cricket invariants (legal-ball overs, 6 legal balls per over, bowler quotas, no consecutive overs, totals = runs + extras, restart rebuild is identical).
 - **Load test, live** (Render free tier in Singapore, 50 clients from India, 30 s, 597 deliveries): p50 64 ms · p95 74 ms · p99 157 ms · max 302 ms, none over 1 s; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence. Latency is end to end (network included), with the client clock corrected to the server's (offset from `/api/status` `serverTime`, ±49 ms).
 - **Load test, local** (50 clients, 20 s): p50 4 ms · p95 8 ms · p99 10 ms · max 11 ms, same zero counts.
@@ -136,11 +136,18 @@ Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon
 | Chart colours | Claude Code dataviz validator | Manhattan bar colour `#82ad22` validated for lightness band and contrast on the dark surface |
 | In-product commentary, Ask, moderation, summaries | **Groq** `openai/gpt-oss-20b` (commentary, moderation) and `openai/gpt-oss-120b` (Ask, summaries), reasoning effort low, keys rotated | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies and a mock provider to prove invented numbers are rejected and 429s fail over to the next key, then to the other model. Verified live: per-over commentary, long-tail Ask, LLM moderation blocking regional hate the rules missed |
 | UI building blocks | shadcn/ui, tweakcn (Graphite theme), ReactBits | shadcn/ui installed via its registry CLI and themed. ReactBits components read first, then rewritten as small versions that keep the idea and drop what this app doesn't need (see Design) |
+| Stadium picture | Claude Code + Blender (Python) | The scene is code (`tools/stadium/render.py`), so every measurement in it can be checked; no image generator was used |
 | Finding UI lag | Claude Code + Chrome tracing | Traced the match page at 4x CPU slowdown, fixed what the trace showed, and compared the old and new builds on the same seeded match (numbers under Design) |
 
-## Design: "Broadcast"
+## Design: a seat behind the stumps
 
-Styled like a TV score graphic: flat near-black surfaces, hairline borders, and no blur, glow or grain, so the numbers stay crisp. The home page leads with the live match itself rather than a slogan. The whole page sits on a mown outfield at night, seen from the stands: two flat CSS gradients in near-identical greens, so it stays behind the content. When the live match has a four, six or wicket, one strip of light goes round the ground like a Mexican wave. The full stop in the headline is a ball that pitches once, and the six features are numbered 0.1 to 0.6, one over. Panel headings are plain sentence case; the condensed display face is kept for scores. AI-written text carries a small "AI" tag instead of sparkle icons, and appears without typewriter effects. Big moments switch to **Typographic Maximalism**: full-screen GSAP timelines for SIX and WICKET, and a lower-third for FOUR. Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold; Big Shoulders Display, Inter and JetBrains Mono, all self-hosted for offline use. Theme tokens started from the tweakcn **Graphite** preset and can be pasted back into tweakcn.com to keep editing.
+**The landing page is a night match, and it is the live one.** You stand behind the stumps in a floodlit stadium. The current score is on the big screen in the stand. When a ball is bowled in the demo match, it is bowled here too: it comes down the pitch, bounces, and goes where the result says, along the ground for four, into the crowd for six, onto the stumps when someone is bowled. On a boundary or a wicket the LED boards round the ground light up, cameras flash in the crowd, the big screen calls it, and the stumps glow for a wicket that breaks them. The score changes when the ball arrives, not before. (The feed says what happened, not where the ball pitched, so line, length and direction are picked from the ball's number.) Further down, the six features are one over on a pitch map.
+
+**How it stays light.** The stadium is a picture, not a 3D scene in the browser. `tools/stadium/render.py` builds the ground in Blender from real measurements (pitch, creases, stumps, boundary) and renders it once. `web/src/lib/stadium.ts` knows where that camera stood, so a few lines of maths put the ball, the score and the lights in the right place on top of the picture. No WebGL, no 3D library. It pauses when the tab is hidden or the page is scrolled past it, and "reduce motion" turns it off.
+
+**Glass panels.** On the landing page, a few panes blur what is really behind them. The match page has many panels and new data every 2.5 seconds, so nothing is blurred live there: its backdrop is a picture that is already out of focus, and see-through panels over it look like frosted glass at no cost.
+
+**Type and colour.** Panel headings are plain sentence case; the condensed display face is kept for scores. AI-written text carries a small "AI" tag instead of sparkle icons, and appears without typewriter effects. Big moments on the match page are full-screen GSAP timelines for SIX and WICKET and a lower third for FOUR. Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold; Big Shoulders Display, Inter and JetBrains Mono, all self-hosted for offline use. Theme tokens started from the tweakcn **Graphite** preset and can be pasted back into tweakcn.com to keep editing.
 
 **ReactBits, where it does a job.** Each one tells you something about the match, and lives in `web/src/components/bits/`:
 
@@ -151,7 +158,7 @@ Styled like a TV score graphic: flat near-black surfaces, hairline borders, and 
 | `BellToggle` | BellToggle | Wicket alerts. The bell swings when you turn them on, and again when a wicket falls |
 | `HoldButton` | HoldButton | Admin "Start a new game" ends the match for everyone, so it needs a 1.2 s hold |
 | `RubberIndicator` | RubberSegment | The bar that moves between the phone tabs |
-| `ClickSpark`, `CountUp` | same names | Tap feedback on predictions, balls bowled on the home page |
+| `ClickSpark` | ClickSpark | Tap feedback on predictions |
 
 **Kept fast.** Animations run on `transform` and `opacity`, a new ball renders one new feed row instead of all of them, and the match centre is a separate download from the home page. Old and new builds on the same seeded match, one ball a second, in Chrome with the CPU slowed 4x:
 
@@ -162,7 +169,7 @@ Styled like a TV score graphic: flat near-black surfaces, hairline borders, and 
 | Desktop: frames per second | 36.1 | 52.3 |
 | Desktop: main-thread blocks over 50 ms (longest) | 46 (225 ms) | 9 (109 ms) |
 
-With no slowdown, desktop runs at 59 to 60 fps with no blocks over 50 ms. With "reduce motion" on, the movement is switched off (a tap on a prediction still gives a brief fade).
+With no slowdown, desktop runs at 59 to 60 fps with no blocks over 50 ms. Measured again after the stadium and glass redesign, at the live match's normal pace and the same 4x slowdown: landing page 59.5 fps at phone size, match page 59.2 (phone) and 56.6 (desktop). With "reduce motion" on, the movement is switched off (a tap on a prediction still gives a brief fade).
 
 ## Project structure
 
@@ -180,6 +187,8 @@ web/src/
   lib/                   API client, zustand stores, WebSocket hook, offline cache
   components/match/      scoreboard, feed, predictions, leaderboard, chat, ask, scorecard, overlays
   components/bits/       ReactBits adaptations  components/ui/  shadcn/ui
+  components/Stadium.tsx + lib/stadium.ts   the ground on the landing page and the ball bowled in it
+tools/stadium/           Blender scene and image export (only needed to change the picture)
 scripts/                 load test, icon generator
 ```
 
