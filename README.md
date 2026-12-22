@@ -131,15 +131,38 @@ Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon
 
 | What | Tool | How it was used / verified |
 |---|---|---|
-| Scaffolding and implementation | **Claude Code (Claude Opus 5.5)** | Pair-built the server, simulator, WebSocket hub, AI layer and React client from the brief; every module is covered by the tests above, and the UI was checked in a browser at desktop and 375 px widths |
+| Scaffolding and implementation | **Claude Code (Claude Opus 5.5 and 5.6)** | Pair-built the server, simulator, WebSocket hub, AI layer and React client from the brief; every module is covered by the tests above, and the UI was checked in a browser at desktop and 375 px widths |
 | Bugs caught during verification | Claude Code + manual testing | Moderation bypass via run-together words; empty `.env` values resetting `JWT_SECRET` on each boot; an effect returning a Promise (`scrollIntoView` in new Chromium) blanking the page; mobile header overflow; `ws` listed as a dev dependency |
 | Chart colours | Claude Code dataviz validator | Manhattan bar colour `#82ad22` validated for lightness band and contrast on the dark surface |
 | In-product commentary, Ask, moderation, summaries | **Groq** `openai/gpt-oss-20b` (commentary, moderation) and `openai/gpt-oss-120b` (Ask, summaries), reasoning effort low, keys rotated | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies and a mock provider to prove invented numbers are rejected and 429s fail over to the next key. Verified live: per-over commentary, long-tail Ask, LLM moderation blocking regional hate the rules missed |
-| UI building blocks | shadcn/ui, tweakcn (Graphite theme), ReactBits | Installed via the shadcn registry CLI, then themed and adapted |
+| UI building blocks | shadcn/ui, tweakcn (Graphite theme), ReactBits | shadcn/ui installed via its registry CLI and themed. ReactBits components read first, then rewritten as small versions that keep the idea and drop what this app doesn't need (see Design) |
+| Finding UI lag | Claude Code + Chrome tracing | Traced the match page at 4x CPU slowdown, fixed what the trace showed, and compared the old and new builds on the same seeded match (numbers under Design) |
 
 ## Design: "Broadcast"
 
 Styled like a TV score graphic: flat near-black surfaces, hairline borders, and no blur, glow or grain, so the numbers stay crisp. The home page leads with the live match itself rather than a slogan. Panel headings are plain sentence case; the condensed display face is kept for scores. AI-written text carries a small "AI" tag instead of sparkle icons, and appears without typewriter effects. Big moments switch to **Typographic Maximalism**: full-screen GSAP timelines for SIX and WICKET, and a lower-third for FOUR. Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold; Big Shoulders Display, Inter and JetBrains Mono, all self-hosted for offline use. Theme tokens started from the tweakcn **Graphite** preset and can be pasted back into tweakcn.com to keep editing.
+
+**ReactBits, where it does a job.** Each one tells you something about the match, and lives in `web/src/components/bits/`:
+
+| Component | Based on | What it is for |
+|---|---|---|
+| `SplitFlap` | SplitFlapText | The score, as the number plates of a cricket scoreboard. Only the digit that changed turns |
+| `StatusMark` | StatusMark | Follows your prediction: the ring fills ball by ball, then becomes a tick, a near miss or a cross |
+| `BellToggle` | BellToggle | Wicket alerts. The bell swings when you turn them on, and again when a wicket falls |
+| `HoldButton` | HoldButton | Admin "Start a new game" ends the match for everyone, so it needs a 1.2 s hold |
+| `RubberIndicator` | RubberSegment | The bar that moves between the phone tabs |
+| `ClickSpark`, `CountUp` | same names | Tap feedback on predictions, balls bowled on the home page |
+
+**Kept fast.** Animations run on `transform` and `opacity`, a new ball renders one new feed row instead of all of them, and the match centre is a separate download from the home page. Old and new builds on the same seeded match, one ball a second, in Chrome with the CPU slowed 4x:
+
+| | Before | After |
+|---|---|---|
+| Phone size: frames per second | 44.6 | 51.8 |
+| Phone size: main-thread blocks over 50 ms (longest) | 22 (236 ms) | 11 (119 ms) |
+| Desktop: frames per second | 36.1 | 52.3 |
+| Desktop: main-thread blocks over 50 ms (longest) | 46 (225 ms) | 9 (109 ms) |
+
+With no slowdown, desktop runs at 59 to 60 fps with no blocks over 50 ms. With "reduce motion" on, the movement is switched off (a tap on a prediction still gives a brief fade).
 
 ## Project structure
 
@@ -156,7 +179,7 @@ server/test/             engine, AI, contract and WebSocket tests
 web/src/
   lib/                   API client, zustand stores, WebSocket hook, offline cache
   components/match/      scoreboard, feed, predictions, leaderboard, chat, ask, scorecard, overlays
-  components/bits/       ReactBits components   components/ui/  shadcn/ui
+  components/bits/       ReactBits adaptations  components/ui/  shadcn/ui
 scripts/                 load test, icon generator
 ```
 

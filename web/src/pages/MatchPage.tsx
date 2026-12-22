@@ -1,6 +1,7 @@
 import { Bot, ClipboardList, MessageCircle, Radio, Target, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
+import RubberIndicator from '@/components/bits/RubberIndicator'
 import { ConnectionPill } from '@/components/ConnectionPill'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Header } from '@/components/layout/Header'
@@ -118,7 +119,8 @@ export function MatchPage() {
 
       {!desktop && (
         <nav aria-label="Match sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
-          <div role="tablist" className="mx-auto grid max-w-2xl grid-cols-5">
+          <div role="tablist" className="relative mx-auto grid max-w-2xl grid-cols-5">
+            <RubberIndicator index={TABS.findIndex((t) => t.id === tab)} count={TABS.length} />
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -132,7 +134,6 @@ export function MatchPage() {
                 }}
                 className={cn('relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition-colors', tab === t.id ? 'text-primary' : 'text-muted-foreground hover:text-foreground')}
               >
-                {tab === t.id && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary" aria-hidden />}
                 <t.icon className="size-5" aria-hidden />
                 {t.label}
               </button>

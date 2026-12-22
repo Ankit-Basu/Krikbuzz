@@ -1,15 +1,15 @@
-import { Bell, BellOff, BellRing } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import BellToggle from '@/components/bits/BellToggle'
 import { currentPushSubscription, disableWicketAlerts, enableWicketAlerts, pushSupported } from '@/lib/device'
+import { useMatch } from '@/lib/store'
 
 /** Bonus: Web Push wicket alerts, delivered even when the tab is closed. */
 export function PushToggle({ matchId }: { matchId: string }) {
   const [on, setOn] = useState(false)
   const [busy, setBusy] = useState(false)
   const supported = pushSupported()
+  const lastWicket = useMatch((s) => (s.highlight?.kind === 'WICKET' ? s.highlight.id : undefined))
 
   useEffect(() => {
     void currentPushSubscription().then((s) => setOn(!!s))
@@ -37,13 +37,14 @@ export function PushToggle({ matchId }: { matchId: string }) {
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={toggle} disabled={busy} aria-pressed={on} aria-label={on ? 'Turn off wicket alerts' : 'Turn on wicket alerts'}>
-          {on ? <BellRing className="size-5 text-primary" /> : busy ? <Bell className="size-5 animate-pulse" /> : <BellOff className="size-5" />}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{on ? 'Wicket alerts on' : 'Get a push alert for every wicket'}</TooltipContent>
-    </Tooltip>
+    <BellToggle
+      on={on}
+      onToggle={toggle}
+      busy={busy}
+      ringKey={lastWicket}
+      offLabel="Wicket alerts"
+      onLabel="Alerts on"
+      actionLabel={on ? 'Turn off wicket alerts' : 'Get an alert when a wicket falls'}
+    />
   )
 }

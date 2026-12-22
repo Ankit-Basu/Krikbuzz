@@ -3,11 +3,13 @@ import { Check, Loader2, Lock, Target } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { BUCKETS, pointsFor, type Bucket } from '@shared/cricket'
+import { BUCKETS, pointsFor, type Ball, type Bucket } from '@shared/cricket'
 import ClickSpark from '@/components/bits/ClickSpark'
+import StatusMark from '@/components/bits/StatusMark'
 import { Button } from '@/components/ui/button'
 import { api, ApiError, type OverResult, type Prediction } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { thisOver } from '@/lib/card'
 import { matchEvents } from '@/lib/socket'
 import { nextPredictable, useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -82,9 +84,13 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
     }
   }
 
-  const lastResult = overResults.at(-1)
+  // the over being bowled right now, and what this fan called for it
+  const over = thisOver(balls)
+  const call = over.length ? mine[key(gameNo, over[0]!.innings, over[0]!.over)] : undefined
+  const latest = overResults.at(-1)
+  const lastResult = latest && call && latest.innings === call.innings && latest.over === call.over ? undefined : latest
   const history = Object.values(mine)
-    .filter((p) => p.game === gameNo)
+    .filter((p) => p.game === gameNo && p !== call) // the tracker already shows this one
     .sort((a, b) => b.innings - a.innings || b.over - a.over)
     .slice(0, 6)
   const lockPct = target ? Math.max(0.04, target.ballsToLock / 6) : 0
@@ -121,7 +127,10 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
               <span className="text-muted-foreground">innings {target.innings}</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-white/8" role="progressbar" aria-label="Time left to predict" aria-valuemin={0} aria-valuemax={6} aria-valuenow={target.ballsToLock}>
-              <motion.div className={cn('h-full rounded-full', target.ballsToLock <= 1 ? 'bg-wicket' : 'bg-primary')} animate={{ width: `${lockPct * 100}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
+              <div
+                className={cn('h-full rounded-full transition-[transform,background-color] duration-300 ease-out', target.ballsToLock <= 1 ? 'bg-wicket' : 'bg-primary')}
+                style={{ transform: `translateX(${(lockPct - 1) * 100}%)` }}
+              />
             </div>
           </div>
         )}
@@ -166,6 +175,8 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
           </Button>
         )}
 
+        {call && call.status !== 'void' && <CallTracker call={call} over={over} />}
+
         <AnimatePresence>
           {lastResult && (
             <motion.div key={`${lastResult.innings}-${lastResult.over}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-4 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-sm">
@@ -199,5 +210,26 @@ export function PredictPanel({ matchId, className }: { matchId: string; classNam
         )}
       </div>
     </section>
+  )
+}
+
+/** Follows this fan's pick through the over it was made for: the ring fills ball by ball, then shows the outcome. */
+function CallTracker({ call, over }: { call: Prediction; over: Ball[] }) {
+  const runs = over.reduce((n, b) => n + b.totalRuns, 0)
+  const legal = over.filter((b) => b.isLegal).length
+  const pending = call.status === 'pending'
+  return (
+    <div className="mt-4 flex items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-sm">
+      <StatusMark status={call.status === 'pending' || call.status === 'void' ? 'running' : call.status} progress={legal / 6} />
+      <p className="min-w-0 flex-1">
+        <span className="block font-semibold">
+          You called {BUCKET_COPY[call.bucket].label} for over {call.over + 1}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          {runs} run{runs === 1 ? '' : 's'} {pending ? `after ${legal} of 6 balls` : 'in the over'}
+        </span>
+      </p>
+      {!pending && <span className="font-mono font-bold tabular">+{call.points ?? 0}</span>}
+    </div>
   )
 }

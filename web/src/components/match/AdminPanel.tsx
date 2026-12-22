@@ -1,6 +1,7 @@
 import { FastForward, Gauge, Pause, Play, RotateCcw, Shield, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import HoldButton from '@/components/bits/HoldButton'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { api, ApiError } from '@/lib/api'
@@ -32,7 +33,6 @@ export function AdminPanel({ matchId }: { matchId: string }) {
     paused ? { id: 'resume', label: 'Resume feed', icon: Play, body: {} } : { id: 'pause', label: 'Pause 60s', icon: Pause, body: { durationSec: 60 } },
     { id: 'fast', label: 'Speed: 1 ball / 1s', icon: Gauge, body: { intervalMs: 1000 }, action: 'speed' },
     { id: 'normal', label: 'Speed: 1 ball / 2.5s', icon: Gauge, body: { intervalMs: 2500 }, action: 'speed' },
-    { id: 'new_game', label: 'Start a new game', icon: RotateCcw, body: {} },
   ]
 
   return (
@@ -53,6 +53,16 @@ export function AdminPanel({ matchId }: { matchId: string }) {
               <a.icon className="size-4" /> {a.label}
             </Button>
           ))}
+          {/* ends the live match for everyone watching, so a stray tap must not do it */}
+          <HoldButton
+            className="mt-3 h-11 rounded-md border border-wicket/40 px-4 text-sm font-medium"
+            disabled={busy !== null}
+            onHold={() => run('new_game')}
+            confirmText="End the current match for everyone and start a new game?"
+          >
+            <RotateCcw className="size-4" aria-hidden /> Start a new game
+            <span className="ml-auto text-xs font-normal text-muted-foreground">Hold</span>
+          </HoldButton>
         </div>
       </SheetContent>
     </Sheet>

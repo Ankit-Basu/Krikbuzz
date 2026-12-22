@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, BellRing, Bot, MessageCircle, RefreshCcw, ShieldCheck, Target, Zap } from 'lucide-react'
 import { Link } from 'react-router'
 import CountUp from '@/components/bits/CountUp'
+import SplitFlap from '@/components/bits/SplitFlap'
 import { Header } from '@/components/layout/Header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -69,11 +70,13 @@ function LiveMatchCard() {
               <span className="grid size-10 shrink-0 place-items-center rounded-md font-display text-base font-black" style={{ background: t.color, color: inkOn(t.color) }} aria-hidden>
                 {t.code}
               </span>
-              <span className={cn('min-w-0 flex-1 truncate font-semibold', !batting && 'text-muted-foreground')}>{t.name}</span>
+              <span className={cn('min-w-0 flex-1 leading-tight font-semibold', !batting && 'text-muted-foreground')}>{t.name}</span>
               {batting && live ? (
-                <span className="font-display text-3xl leading-none font-black tabular">
-                  {live.score.runs}/{live.score.wickets}
-                  <span className="ml-1.5 font-mono text-sm font-normal text-muted-foreground">({live.score.overs})</span>
+                <span className="flex shrink-0 items-center gap-1 font-display text-2xl leading-none font-black sm:gap-2 sm:text-3xl">
+                  <SplitFlap value={live.score.runs} pad={2} />
+                  <span className="text-muted-foreground" aria-label="for">/</span>
+                  <SplitFlap value={live.score.wickets} className="text-wicket" />
+                  <span className="font-mono text-sm font-normal text-muted-foreground tabular">({live.score.overs})</span>
                 </span>
               ) : setTarget ? (
                 <span className="font-display text-2xl leading-none font-black text-muted-foreground tabular">{live!.score.target! - 1}</span>
