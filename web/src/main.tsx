@@ -14,6 +14,15 @@ import App from './App'
 document.documentElement.classList.add('dark')
 registerSW({ immediate: true })
 
+// A tab left open across a deploy can ask for a code chunk that no longer exists: reload once to get the new build.
+window.addEventListener('vite:preloadError', (e) => {
+  const last = Number(sessionStorage.getItem('kb-reload') ?? 0)
+  if (!navigator.onLine || Date.now() - last < 60_000) return
+  e.preventDefault()
+  sessionStorage.setItem('kb-reload', String(Date.now()))
+  window.location.reload()
+})
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
 createRoot(document.getElementById('root')!).render(

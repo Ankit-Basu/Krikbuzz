@@ -54,13 +54,16 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: (id: string) => {
-          if (id.includes('node_modules/gsap') || id.includes('node_modules/@gsap')) return 'gsap'
-          if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) return 'motion'
-          if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) return 'react'
-          return undefined
+        // React has to be claimed first: otherwise it lands inside the gsap chunk (because @gsap/react imports it)
+        // and every page downloads GSAP just to get React.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/, priority: 30 },
+            { name: 'motion', test: /node_modules[\\/](motion|motion-dom|motion-utils|framer-motion)[\\/]/, priority: 20 },
+            { name: 'gsap', test: /node_modules[\\/](gsap|@gsap)[\\/]/, priority: 10 },
+          ],
         },
       },
     },
