@@ -5,7 +5,6 @@ fans ──https / wss──▶ Render web service (Docker, Singapore, free)
                        │  API + WebSocket hub + simulator + built web app
                        ├──▶ Supabase Postgres (free, Singapore)
                        └──▶ Groq (gpt-oss models, keys rotated)
-optional: Vercel (web app only) ──▶ same Render API/WebSocket
 optional: UptimeRobot ──▶ /api/health every 5 min
 ```
 
@@ -53,7 +52,7 @@ neon.tech → New project → region **AWS Asia Pacific (Singapore)** → *Conne
    | `ADMIN_PASSWORD` | choose one; it goes in the README as the admin test login |
    | `DEMO_FAN_PASSWORD` | choose one; the fan test login |
    | `LLM_API_KEYS` | your Groq keys, comma-separated, no spaces: `gsk_a,gsk_b,gsk_c` |
-   | `REDIS_URL`, `CORS_ORIGINS` | leave empty |
+   | `REDIS_URL` | leave empty |
 
    `JWT_SECRET` is generated for you. The remaining values come from the blueprint.
 4. **Apply**. The first Docker build takes about 5 to 8 minutes. In **Logs**, wait for:
@@ -74,28 +73,18 @@ Then open `/match/demo` in an **incognito window** and log in as the admin.
 
 **Why it stays up:** free Render services sleep after 15 minutes without inbound traffic. The server pings its own public URL every 10 minutes (`RENDER_EXTERNAL_URL`), so it never sleeps. Free plans get **750 instance-hours a month per workspace**; one always-on service uses 744 in January, so don't run a second free service in the same workspace. Every push to `main` redeploys automatically.
 
+**Why one service, and not the web app on Vercel:** a copy ran there briefly. Vercel's rewrites drop the WebSocket upgrade (tested 22 Dec 2026: 404 instead of 101), so `/ws` can't work on that address, and every release had two places to break.
+
 <details><summary>Without the blueprint</summary>
 
 New + → **Web Service** → the repo → Language **Docker** → Region **Singapore** → Instance type **Free** → Advanced: Health Check Path `/api/health` → add the environment variables from the table above plus `NODE_ENV=production`, `JWT_SECRET=<long random string>`, `LLM_PROVIDER=groq`, `PG_POOL_MAX=5`.
 </details>
 
-## 3. Vercel (optional copy of the web app)
-
-The Render URL already serves the whole app (web, API and WebSocket on one origin), and that's the link to submit. There is also a copy of the **web app** at **https://krikbuzz-live-ab.vercel.app**, which talks to the same Render API and WebSocket, so both show the same match.
-
-Don't submit the Vercel link: `/ws` doesn't work on it. Vercel's rewrites pass plain requests on to Render but drop the WebSocket upgrade (tested 22 Dec 2026: 404 instead of 101), so the page opens its socket straight to Render and a client pointed at `wss://…vercel.app/ws` can't connect.
-
-To set it up again:
-
-1. **vercel.com** → *Add New → Project* → import `Ankit-Basu/Krikbuzz`. Leave Framework as **Other**; `vercel.json` sets the build and the Render address the app talks to. If your Render address differs, change it in `vercel.json` (two places).
-2. **Deploy**.
-3. Put every address Vercel gives you in `CORS_ORIGINS` in `render.yaml` and push (one `*` may stand for the changing part of a preview address). An address that isn't listed loads the page but gets no data. Every push to `main` then redeploys both.
-
-## 4. UptimeRobot (optional, 2 min)
+## 3. UptimeRobot (optional, 2 min)
 
 uptimerobot.com → *Add New Monitor* → HTTP(s) → URL `https://krikbuzz-live.onrender.com/api/health` → interval 5 minutes. It's a second keep-alive, and it emails you if the site ever goes down before 31 Jan.
 
-## 5. Before you submit
+## 4. Before you submit
 
 1. **Make the repo public:** GitHub → Settings → General → *Danger Zone* → Change visibility → Public. No secrets are in the history (`.env` is git-ignored; keys live only in Render).
 2. Check that the live link and the test logins in `README.md` work in an incognito window.

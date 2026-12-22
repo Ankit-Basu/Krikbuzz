@@ -31,8 +31,8 @@ services:
         sync: false
       - key: LLM_COMMENTARY_MODE
         value: over
-      - key: CORS_ORIGINS # the copy of the web app on Vercel, which calls this API from another origin
-        value: https://krikbuzz-live-ab.vercel.app,https://krikbuzz-live-tau.vercel.app,https://krikbuzz-live*-projects.vercel.app
+      - key: CORS_ORIGINS # the web app is served by this same service, so no other site may call the API
+        value: https://krikbuzz-live-b6if.onrender.com
       - key: BALL_INTERVAL_MS
         value: "2500"
       - key: REDIS_URL # optional: only needed to run 2+ instances (G1)

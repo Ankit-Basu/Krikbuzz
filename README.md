@@ -75,7 +75,7 @@ With Docker: `docker compose up --build` starts **2 app instances + Redis + Post
 | `LLM_COMMENTARY_MODE` | `over` | `over`: instant template line per ball, then one AI call per over rewrites all its lines (6× fewer requests) · `ball` · `off` |
 | `LLM_COMMENTARY_RESERVE` | `30` | Daily requests per key that commentary may not use (kept for Ask, moderation, summaries) |
 | `RETAIN_GAMES` | `4` | Keep the balls of the last N games of the looping match (free-tier storage) |
-| `VITE_API_ORIGIN` / `CORS_ORIGINS` | – | For the copy of the web app on Vercel; set in `vercel.json` and `render.yaml` |
+| `VITE_API_ORIGIN` / `CORS_ORIGINS` | – | Only if the web app is hosted on a different address than the API |
 | `BALL_INTERVAL_MS` | `2500` | Simulator cadence (clamped 300–3000) |
 | `CHAT_RATE_MAX` / `CHAT_RATE_WINDOW_MS` | `5` / `10000` | Chat rate limit |
 | `VAPID_*` | generated | Web Push keys (auto-generated and stored in the DB if empty) |
@@ -117,7 +117,7 @@ npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 
 ## Deploy (Render + Supabase, free)
 
-Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon's free compute allowance runs out mid-month for a database that never idles), Render web service from `render.yaml`, optional Vercel front end and UptimeRobot. The service pings its own public URL every 10 minutes, so the free instance never sleeps and the demo match stays live.
+Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon's free compute allowance runs out mid-month for a database that never idles), Render web service from `render.yaml`, optional UptimeRobot. The service pings its own public URL every 10 minutes, so the free instance never sleeps and the demo match stays live.
 
 ## Walkthrough notes
 
