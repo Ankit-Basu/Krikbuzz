@@ -1,6 +1,7 @@
 import { Bot, ClipboardList, MessageCircle, Radio, Target, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
+import backdrop from '@/assets/stadium/soft.webp'
 import RubberIndicator from '@/components/bits/RubberIndicator'
 import { ConnectionPill } from '@/components/ConnectionPill'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -68,7 +69,8 @@ export function MatchPage() {
   }, [title])
 
   return (
-    <>
+    <div className="relative isolate">
+      <div className="match-backdrop" style={{ backgroundImage: `url(${backdrop})` }} aria-hidden />
       <Header>
         <AdminPanel matchId={id} />
         <PushToggle matchId={id} />
@@ -118,7 +120,7 @@ export function MatchPage() {
       </main>
 
       {!desktop && (
-        <nav aria-label="Match sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="Match sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-background/85 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
           <div role="tablist" className="relative mx-auto grid max-w-2xl grid-cols-5">
             <RubberIndicator index={TABS.findIndex((t) => t.id === tab)} count={TABS.length} />
             {TABS.map((t) => (
@@ -141,6 +143,6 @@ export function MatchPage() {
           </div>
         </nav>
       )}
-    </>
+    </div>
   )
 }

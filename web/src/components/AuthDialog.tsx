@@ -59,7 +59,7 @@ export function AuthDialog() {
 
   return (
     <Dialog open={dialogOpen} onOpenChange={(o) => !o && closeDialog()}>
-      <DialogContent className="panel border-white/10 sm:max-w-md">
+      <DialogContent className="panel panel-over border-white/10 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold tracking-tight">Join the match</DialogTitle>
           <DialogDescription>{dialogReason ?? 'Predict overs, climb the leaderboard and chat with fans in real time.'}</DialogDescription>

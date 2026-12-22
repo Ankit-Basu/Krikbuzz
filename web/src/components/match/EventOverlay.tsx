@@ -161,7 +161,7 @@ export function EventOverlay() {
       )}
 
       {(shown.kind === 'FIFTY' || shown.kind === 'HUNDRED' || shown.kind === 'INNINGS_END' || shown.kind === 'MATCH_END') && (
-        <div className="card panel flex max-w-[90vw] flex-col items-center rounded-2xl border-t-4 px-8 py-6 text-center" style={{ borderTopColor: c.color }}>
+        <div className="card panel panel-over flex max-w-[90vw] flex-col items-center rounded-2xl border-t-4 px-8 py-6 text-center" style={{ borderTopColor: c.color }}>
           <div className="flex font-display text-[12vmin] leading-none font-black" style={{ color: c.color }}>
             {chars.map((ch, i) => (
               <span key={i} className="char inline-block whitespace-pre">

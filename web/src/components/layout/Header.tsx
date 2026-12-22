@@ -30,7 +30,7 @@ export function Logo({ className }: { className?: string }) {
 export function Header({ children }: { children?: ReactNode }) {
   const { user, logout, openDialog } = useAuth()
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-background/60 backdrop-blur-md backdrop-saturate-150">
       <a href="#main" className="sr-only-focusable absolute left-2 top-2 z-50 rounded bg-primary px-3 py-2 text-primary-foreground">
         Skip to content
       </a>

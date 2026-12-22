@@ -11,6 +11,7 @@
     --color-four: var(--four);
     --color-six: var(--six);
     --color-wicket: var(--wicket);
+    --color-wicket-soft: var(--wicket-soft);
     --color-pitch: var(--pitch);
     --radius: 0.35rem;
     --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
@@ -79,7 +80,7 @@
 /*
  * "Broadcast" theme: built on the tweakcn Graphite preset (installed via
  * `npx shadcn add https://tweakcn.com/r/themes/graphite.json`) and re-tuned like a TV score graphic:
- * flat near-black surfaces, hairline borders, no blur or glow, so data stays crisp.
+ * near-black, crisp type, hairline edges; panes are glass over the stadium (see .glass and .panel).
  * Pitch-lime primary, cricket-ball red for wickets, boundary cyan, six gold.
  * Paste these variables into tweakcn.com to keep editing the theme visually.
  */
@@ -124,6 +125,7 @@
     --four: oklch(0.82 0.13 210);
     --six: oklch(0.84 0.16 85);
     --wicket: oklch(0.64 0.22 25);
+    --wicket-soft: oklch(0.74 0.17 25); /* the same red, light enough for small text on glass */
     --shadow-color: hsl(230 20% 2% / 0.5);
     --shadow-opacity: 0.35;
     --shadow-blur: 8px;
@@ -169,50 +171,117 @@
 }
 
 @layer components {
-  /* Solid card surface: flat fill + hairline border. No blur, no glow. */
+  /*
+   * Glass, two ways.
+   * .glass blurs what is really behind it, for the few panes that sit on the stadium picture.
+   * .panel looks the same without the cost: the match page's backdrop is a picture that is already out of focus
+   * (.match-backdrop), so a see-through pane over it reads as frosted glass and nothing is blurred while balls arrive.
+   * The landing page does the same for its second section: the stadium goes out of focus (.stage-soft) as it scrolls in.
+   * (Only the standard property is written here; the build adds Safari's prefixed one.)
+   */
+  .glass {
+    background: linear-gradient(140deg, oklch(1 0 0 / 0.15), oklch(1 0 0 / 0.05) 55%), oklch(0.17 0.025 215 / 0.5);
+    border: 1px solid oklch(1 0 0 / 0.17);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.22), 0 14px 32px -16px oklch(0 0 0 / 0.7);
+    backdrop-filter: blur(14px) saturate(1.5);
+  }
   .panel {
-    background: var(--card);
-    border: 1px solid var(--border);
-    box-shadow:
-      inset 0 1px 0 oklch(1 0 0 / 0.04),
-      var(--shadow-sm);
+    background: linear-gradient(150deg, oklch(1 0 0 / 0.095), oklch(1 0 0 / 0.03) 45%), oklch(0.165 0.02 230 / 0.66);
+    border: 1px solid oklch(1 0 0 / 0.13);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 10px 24px -14px oklch(0 0 0 / 0.65);
   }
-  /* The home page: same theme, with its surfaces tinted towards the grass they sit on */
-  .on-grass {
-    --background: oklch(0.13 0.012 158);
-    --card: oklch(0.175 0.014 160);
-    --muted: oklch(0.235 0.016 160);
-    --muted-foreground: oklch(0.74 0.015 158);
+  /* Over other content (dialogs, sheets, the event card) glass has to be darker, or two layers of text show at once */
+  .panel-over {
+    background: linear-gradient(150deg, oklch(1 0 0 / 0.1), oklch(1 0 0 / 0.03) 45%), oklch(0.165 0.02 230 / 0.86);
+    backdrop-filter: blur(18px) saturate(1.4);
   }
-  /* One step lighter, for the one card a page is about */
-  .on-grass .panel-raised {
-    --card: oklch(0.215 0.015 160);
-    --muted: oklch(0.255 0.017 160);
-    --border: oklch(1 0 0 / 0.12);
+  .match-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -10;
+    background: var(--background) center / cover no-repeat;
+    pointer-events: none;
   }
-  /* Mown grass in perspective: strips fan out from a point above the screen, and every other band across them
-     is cut the other way (the same strips, shifted by one), which gives the checkerboard. */
-  .outfield {
-    --from: 50% -90lvh;
-    --dark: oklch(0.158 0.02 157);
-    --light: oklch(0.178 0.026 157);
-    background: repeating-conic-gradient(from 178.3deg at var(--from), var(--light) 0 3.4deg, var(--dark) 3.43deg 6.77deg, var(--light) 6.8deg);
+
+  /* ---------------------------------------------------------------- landing page: the stadium */
+  .stadium {
+    position: fixed;
+    inset: 0;
+    height: 100lvh;
+    z-index: -10;
+    overflow: hidden;
+    container-type: size;
+    background: #0b141c;
+    pointer-events: none;
   }
-  .outfield::before {
+  /* text side and top a little darker, like a broadcast grade; darker still once the page scrolls to the reading part */
+  .stadium::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: repeating-conic-gradient(from 181.7deg at var(--from), var(--light) 0 3.4deg, var(--dark) 3.43deg 6.77deg, var(--light) 6.8deg);
-    mask: linear-gradient(#000 0 12%, #0000 12% 27%, #000 27% 46%, #0000 46% 70%, #000 70%);
+    background: linear-gradient(90deg, oklch(0.1 0.02 225 / 0.8), oklch(0.1 0.02 225 / 0.55) 30%, oklch(0 0 0 / 0) 56%), linear-gradient(oklch(0.1 0.02 225 / 0.35), oklch(0 0 0 / 0) 30%);
   }
-  .outfield-wave {
+  /* covers the screen like background-size: cover, but keeps the pitch where the picture has it */
+  .stage {
+    --w: max(100cqw, 100cqh * var(--aspect));
     position: absolute;
-    inset: 0 25% auto;
-    height: 150lvh;
-    opacity: 0;
-    transform-origin: var(--from);
-    clip-path: polygon(38% 0, 62% 0, 82% 100%, 18% 100%);
+    width: var(--w);
+    aspect-ratio: var(--aspect);
+    left: calc((100cqw - var(--w)) * var(--ax));
+    top: calc((100cqh - var(--w) / var(--aspect)) * 0.3);
   }
+  .stage :is(img, canvas),
+  .stage-light {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .stage-light {
+    opacity: 0;
+    mask-size: 100% 100%;
+    -webkit-mask-size: 100% 100%;
+  }
+  .stage-soft {
+    opacity: 0;
+    transition: opacity 450ms ease-out;
+  }
+  .stage-soft.on { opacity: 1; }
+  .big-screen {
+    position: absolute;
+    container-type: inline-size;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+    background: linear-gradient(160deg, #12303a, #07141b 70%);
+  }
+  /* the grid of LEDs you can see on a real one */
+  .big-screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(#0000 0 2px, #0003 2px 3px), repeating-linear-gradient(90deg, #0000 0 2px, #0003 2px 3px);
+  }
+  .shout {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    font-size: 36cqw;
+    line-height: 1;
+    font-weight: 900;
+    animation: shout 320ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  }
+  .shout.four { background: var(--four); color: #04222a; }
+  .shout.six { background: var(--six); color: #2a1c02; }
+  .shout.wicket { background: var(--wicket); color: #fff; }
+
+  /* pitch map: balls land one after another the first time it is seen */
+  .pitch-map .ball { opacity: 0; }
+  .pitch-map.bowled .ball { animation: ball-lands 380ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
   .font-display {
     font-family: var(--font-display);
     font-optical-sizing: auto;
@@ -285,14 +354,8 @@
 @keyframes flap-out { to { transform: rotateX(-90deg); } }
 @keyframes flap-in { from { transform: rotateX(90deg); } }
 
-/* The ball in the headline: comes in from the right, pitches once, settles */
-.ball-stop { animation: ball-stop 900ms 150ms linear both; }
-@keyframes ball-stop {
-  0% { transform: translate(9em, -2.2em) rotate(540deg); animation-timing-function: cubic-bezier(0.4, 0.1, 0.9, 0.6); }
-  55% { transform: translate(2.2em, 0) rotate(220deg); animation-timing-function: cubic-bezier(0.2, 0.6, 0.6, 1); }
-  78% { transform: translate(0.9em, -0.45em) rotate(90deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
-  100% { transform: none; }
-}
+@keyframes shout { from { transform: scale(0.6); opacity: 0; } }
+@keyframes ball-lands { from { opacity: 0; transform: translateX(260px); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
 
 /* Tick or cross inside StatusMark draws itself once */
 .mark-draw { stroke-dasharray: 1; animation: mark-draw 220ms 180ms ease-out both; }

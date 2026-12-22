@@ -42,7 +42,7 @@ export function AdminPanel({ matchId }: { matchId: string }) {
           <Shield className="size-3.5" /> <span className="hidden sm:inline">Admin</span>
         </Button>
       </SheetTrigger>
-      <SheetContent className="panel border-white/10">
+      <SheetContent className="panel panel-over border-white/10">
         <SheetHeader>
           <SheetTitle className="text-lg font-semibold">Match control</SheetTitle>
           <SheetDescription>POST /api/matches/{matchId}/simulate · admin only, checked on the server.</SheetDescription>
