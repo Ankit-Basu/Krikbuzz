@@ -1,22 +1,28 @@
-import { Loader2, Ticket } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { Eye, EyeOff, Loader2, Ticket } from 'lucide-react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, ApiError, type User } from '@/lib/api'
-import { useAuth } from '@/lib/auth'
-
-type Mode = 'login' | 'signup'
+import { useAuth, type AuthMode } from '@/lib/auth'
 
 export function AuthDialog() {
-  const { dialogOpen, dialogReason, closeDialog, setSession } = useAuth()
-  const [mode, setMode] = useState<Mode>('signup')
+  const { dialogOpen, dialogMode, dialogReason, closeDialog, setSession } = useAuth()
+  const [mode, setMode] = useState<AuthMode>(dialogMode)
+  const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState<'form' | 'guest' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const ids = { name: useId(), email: useId(), password: useId(), err: useId() }
+
+  useEffect(() => {
+    if (!dialogOpen) return
+    setMode(dialogMode)
+    setError(null)
+    setVisible(false)
+  }, [dialogOpen, dialogMode])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -57,63 +63,72 @@ export function AuthDialog() {
     }
   }
 
+  const signup = mode === 'signup'
   return (
     <Dialog open={dialogOpen} onOpenChange={(o) => !o && closeDialog()}>
-      <DialogContent className="panel panel-over border-white/10 sm:max-w-md">
+      <DialogContent className="panel panel-over max-h-[calc(100dvh-1.5rem)] overflow-y-auto border-white/10 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold tracking-tight">Join the match</DialogTitle>
-          <DialogDescription>{dialogReason ?? 'Predict overs, climb the leaderboard and chat with fans in real time.'}</DialogDescription>
+          <DialogDescription>{dialogReason ?? 'Predict overs, climb the leaderboard and chat with other fans.'}</DialogDescription>
         </DialogHeader>
 
         <Button type="button" variant="secondary" className="h-11 w-full gap-2 font-semibold" onClick={guest} disabled={busy !== null}>
-          {busy === 'guest' ? <Loader2 className="size-4 animate-spin" /> : <Ticket className="size-4" />} Quick guest pass
+          {busy === 'guest' ? <Loader2 className="size-4 animate-spin" /> : <Ticket className="size-4" />} Quick guest pass, no form
         </Button>
         <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
           <span className="h-px flex-1 bg-white/10" /> or with email <span className="h-px flex-1 bg-white/10" />
         </div>
 
-        <Tabs value={mode} onValueChange={(v) => (setMode(v as Mode), setError(null))}>
+        <Tabs value={mode} onValueChange={(v) => (setMode(v as AuthMode), setError(null))}>
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="signup">Create account</TabsTrigger>
             <TabsTrigger value="login">Sign in</TabsTrigger>
+            <TabsTrigger value="signup">Create account</TabsTrigger>
           </TabsList>
-          {(['signup', 'login'] as const).map((m) => (
-            <TabsContent key={m} value={m}>
-              <form onSubmit={submit} className="mt-2 grid gap-3" aria-describedby={error ? ids.err : undefined} noValidate={false}>
-                {m === 'signup' && (
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`${ids.name}-${m}`}>Display name</Label>
-                    <Input id={`${ids.name}-${m}`} name="name" required maxLength={40} autoComplete="nickname" placeholder="Rohit from Pune" />
-                  </div>
-                )}
-                <div className="grid gap-1.5">
-                  <Label htmlFor={`${ids.email}-${m}`}>Email</Label>
-                  <Input id={`${ids.email}-${m}`} name="email" type="email" required autoComplete="email" placeholder="you@example.com" />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor={`${ids.password}-${m}`}>Password</Label>
-                  <Input
-                    id={`${ids.password}-${m}`}
-                    name="password"
-                    type="password"
-                    required
-                    minLength={6}
-                    autoComplete={m === 'signup' ? 'new-password' : 'current-password'}
-                    placeholder={m === 'signup' ? 'At least 6 characters' : '••••••••'}
-                  />
-                </div>
-                {error && (
-                  <p id={ids.err} role="alert" className="rounded-md bg-wicket/12 px-3 py-2 text-sm text-wicket">
-                    {error}
-                  </p>
-                )}
-                <Button type="submit" className="h-11 gap-2 font-semibold" disabled={busy !== null}>
-                  {busy === 'form' && <Loader2 className="size-4 animate-spin" />}
-                  {m === 'signup' ? 'Create account' : 'Sign in'}
-                </Button>
-              </form>
-            </TabsContent>
-          ))}
+          {/* one form for both, so an email typed under the wrong tab isn't lost */}
+          <form onSubmit={submit} className="mt-2 grid gap-3" aria-describedby={error ? ids.err : undefined}>
+            {signup && (
+              <div className="grid gap-1.5">
+                <Label htmlFor={ids.name}>Display name</Label>
+                <Input id={ids.name} name="name" required maxLength={40} autoComplete="nickname" placeholder="Rohit from Pune" className="h-10" />
+              </div>
+            )}
+            <div className="grid gap-1.5">
+              <Label htmlFor={ids.email}>Email</Label>
+              <Input id={ids.email} name="email" type="email" required autoComplete="email" placeholder="you@example.com" className="h-10" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={ids.password}>Password</Label>
+              <div className="relative">
+                <Input
+                  id={ids.password}
+                  name="password"
+                  type={visible ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  autoComplete={signup ? 'new-password' : 'current-password'}
+                  placeholder={signup ? 'At least 6 characters' : 'Your password'}
+                  className="h-10 pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setVisible((v) => !v)}
+                  aria-label={visible ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-md text-muted-foreground hover:text-foreground"
+                >
+                  {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+            </div>
+            {error && (
+              <p id={ids.err} role="alert" className="rounded-md bg-wicket/15 px-3 py-2 text-sm text-wicket-soft">
+                {error}
+              </p>
+            )}
+            <Button type="submit" className="h-11 gap-2 font-semibold" disabled={busy !== null}>
+              {busy === 'form' && <Loader2 className="size-4 animate-spin" />}
+              {signup ? 'Create account' : 'Sign in'}
+            </Button>
+          </form>
         </Tabs>
       </DialogContent>
     </Dialog>

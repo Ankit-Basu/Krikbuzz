@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { InningsCard } from '@shared/cricket'
 
 /**
@@ -7,21 +7,29 @@ import type { InningsCard } from '@shared/cricket'
  * Wickets are an annotation: red marker + "W" glyph, so identity is never colour alone.
  */
 const BAR = '#82ad22'
-const W = 320
-const H = 150
-const PAD = { l: 24, r: 6, t: 18, b: 20 }
+const PAD = { l: 26, r: 4, t: 22, b: 20 }
 const OVERS = 20
 
 export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wicketsPerOver: number[]; title: string }) {
   const [active, setActive] = useState<number | null>(null)
   const id = useId()
+  // drawn at its real size, so text and bars are the same size on a phone and on a wide screen
+  const figure = useRef<HTMLElement>(null)
+  const [W, setW] = useState(320)
+  useLayoutEffect(() => {
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e!.contentRect.width))))
+    ro.observe(figure.current!)
+    return () => ro.disconnect()
+  }, [])
+  const H = W > 520 ? 200 : 160
   const runs = Array.from({ length: OVERS }, (_, i) => inn.overRuns[i])
   const max = Math.max(12, ...runs.map((r) => r ?? 0))
   const top = Math.ceil(max / 6) * 6
   const plotW = W - PAD.l - PAD.r
   const plotH = H - PAD.t - PAD.b
   const slot = plotW / OVERS
-  const barW = slot - 2 // 2px surface gap between adjacent bars
+  const gap = W > 520 ? 6 : 2
+  const barW = slot - gap
   const y = (v: number) => PAD.t + plotH - (v / top) * plotH
   const ticks = Array.from({ length: top / 6 + 1 }, (_, i) => i * 6)
   const bowled = runs.filter((r) => r != null).length
@@ -38,7 +46,7 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
   const tip = active != null && runs[active] != null ? { over: active, runs: runs[active]!, w: wicketsPerOver[active] ?? 0 } : null
 
   return (
-    <figure className="relative">
+    <figure ref={figure} className="relative">
       <figcaption id={`${id}-cap`} className="mb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
         {title} · runs per over
       </figcaption>
@@ -57,13 +65,13 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="currentColor" className="text-white/8" strokeWidth={1} />
-            <text x={PAD.l - 5} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground font-mono text-[8px]">
+            <text x={PAD.l - 5} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground font-mono text-[10px]">
               {t}
             </text>
           </g>
         ))}
         {runs.map((r, i) => {
-          const x = PAD.l + i * slot + 1
+          const x = PAD.l + i * slot + gap / 2
           const h = r != null ? Math.max(r > 0 ? 2 : 0, plotH - (y(r) - PAD.t)) : 0
           const top4 = Math.min(4, h)
           const yTop = PAD.t + plotH - h
@@ -78,9 +86,9 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
               )}
               {r == null && <line x1={x} x2={x + barW} y1={PAD.t + plotH} y2={PAD.t + plotH} stroke="currentColor" className="text-white/15" strokeDasharray="2 2" />}
               {Array.from({ length: wicketsPerOver[i] ?? 0 }, (_, k) => (
-                <g key={k} transform={`translate(${x + barW / 2}, ${yTop - 7 - k * 11})`}>
-                  <circle r={5} fill="var(--wicket)" stroke="var(--card)" strokeWidth={2} />
-                  <text textAnchor="middle" dy="0.34em" className="fill-white font-mono text-[6px] font-bold">
+                <g key={k} transform={`translate(${x + barW / 2}, ${yTop - 10 - k * 16})`}>
+                  <circle r={7.5} fill="var(--wicket)" />
+                  <text textAnchor="middle" dy="0.34em" className="fill-white font-sans text-[9px] font-bold">
                     W
                   </text>
                 </g>
@@ -88,7 +96,7 @@ export function Manhattan({ inn, wicketsPerOver, title }: { inn: InningsCard; wi
               {/* hit target: full slot height, bigger than the mark */}
               {r != null && <rect x={PAD.l + i * slot} y={PAD.t - 12} width={slot} height={plotH + 12} fill="transparent" onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} />}
               {(i === 0 || (i + 1) % 5 === 0) && (
-                <text x={x + barW / 2} y={H - 6} textAnchor="middle" className="fill-muted-foreground font-mono text-[8px]">
+                <text x={x + barW / 2} y={H - 6} textAnchor="middle" className="fill-muted-foreground font-mono text-[10px]">
                   {i + 1}
                 </text>
               )}

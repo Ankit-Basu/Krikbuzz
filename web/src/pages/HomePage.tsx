@@ -9,6 +9,7 @@ import { Stadium, type StadiumHandle } from '@/components/Stadium'
 import { Button } from '@/components/ui/button'
 import { api, type MatchListItem } from '@/lib/api'
 import { chipTone } from '@/lib/card'
+import { useTitle } from '@/lib/page'
 import type { Moment } from '@/lib/stadium'
 import { cn, inkOn } from '@/lib/utils'
 import { ballChip, type Ball } from '@shared/cricket'
@@ -127,11 +128,18 @@ function ScoreBar({ shown, failing }: { shown: Shown | null; failing: boolean })
           </span>
         )}
         <div className="min-w-0">
-          <p className="truncate text-sm leading-tight font-semibold sm:text-base">{batting?.name}</p>
+          <p className="truncate text-sm leading-tight font-semibold sm:text-base">
+            {/* no room for "Bengaluru Blasters" on a phone, and the badge already says BLR */}
+            <span className="sm:hidden">{batting?.name.split(' ').at(-1)}</span>
+            <span className="max-sm:hidden">{batting?.name}</span>
+          </p>
           <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-white/70">
             <span className={cn('live-dot size-1.5 shrink-0 rounded-full', failing ? 'bg-six' : 'bg-wicket')} aria-hidden />
             <span className={cn('font-bold', failing ? 'text-six' : 'text-wicket-soft')}>{failing ? 'RECONNECTING' : m.result ? 'RESULT' : 'LIVE'}</span>
-            <span className="truncate">vs {other?.name}</span>
+            <span className="truncate">
+              vs <span className="sm:hidden">{other?.code}</span>
+              <span className="max-sm:hidden">{other?.name}</span>
+            </span>
           </p>
         </div>
       </div>
@@ -229,6 +237,7 @@ function OverMap() {
 }
 
 export function HomePage() {
+  useTitle('Krikbuzz Live · Every ball. Every fan.')
   const stadium = useRef<StadiumHandle>(null)
   const { shown, moment, failing } = useShow(stadium)
   const features = useRef<HTMLElement>(null)

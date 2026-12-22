@@ -1,6 +1,7 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { useEffect, useRef, useState } from 'react'
+import { dismissalText } from '@shared/cricket'
 import { prefersReducedMotion, vibrate } from '@/lib/device'
 import { useMatch, type Highlight } from '@/lib/store'
 
@@ -17,8 +18,9 @@ const COPY: Record<Highlight['kind'], { word: string; color: string; ink: string
 /**
  * Typographic-maximalism moments over the match centre (GSAP timelines).
  * Decorative only: aria-hidden, pointer-events-none, skipped for reduced motion.
+ * `quiet` is for screens where it would be in the way; the scoreboard still flashes and names the event.
  */
-export function EventOverlay() {
+export function EventOverlay({ quiet = false }: { quiet?: boolean }) {
   const highlight = useMatch((s) => s.highlight)
   const [shown, setShown] = useState<Highlight | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -27,8 +29,12 @@ export function EventOverlay() {
     if (!highlight) return
     if (highlight.kind === 'WICKET') vibrate([90, 50, 140])
     else if (highlight.kind === 'SIX') vibrate(60)
-    if (!prefersReducedMotion() && document.visibilityState === 'visible') setShown(highlight)
+    const typing = document.activeElement?.matches('input, textarea') || !!document.querySelector('[role=dialog], [role=menu]')
+    if (!quiet && !typing && !prefersReducedMotion() && document.visibilityState === 'visible') setShown(highlight)
   }, [highlight?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (quiet) setShown(null)
+  }, [quiet])
 
   useGSAP(
     () => {
@@ -36,7 +42,7 @@ export function EventOverlay() {
       const q = gsap.utils.selector(root)
       // read every element's transform once, before anything is written: otherwise each letter forces its own reflow
       q('*').forEach((el) => gsap.getProperty(el, 'x'))
-      const done = () => setShown(null)
+      const done = () => setShown((now) => (now === shown ? null : now))
       const tl = gsap.timeline({ onComplete: done })
       gsap.set(root.current, { autoAlpha: 1 })
 
@@ -87,7 +93,8 @@ export function EventOverlay() {
       }
       tl.set(root.current, { autoAlpha: 0 })
     },
-    { dependencies: [shown?.id], scope: root },
+    // a four can be followed by a wicket before its graphic is done: the old timeline has to go, or it ends the new one
+    { dependencies: [shown?.id], scope: root, revertOnUpdate: true },
   )
 
   if (!shown) return null
@@ -95,7 +102,7 @@ export function EventOverlay() {
   const b = shown.ball
   const sub =
     shown.kind === 'WICKET' && b.wicket
-      ? `${b.wicket.playerOut} · ${b.wicket.kind === 'caught' ? `c ${b.wicket.fielder ?? ''} ` : b.wicket.kind === 'run out' ? 'run out ' : `${b.wicket.kind} `}b ${b.bowler}`
+      ? `${b.wicket.playerOut} · ${dismissalText(b.wicket, b.bowler)}`
       : shown.kind === 'FIFTY' || shown.kind === 'HUNDRED'
         ? `${b.batter} brings it up`
         : shown.kind === 'MATCH_END'
@@ -106,7 +113,7 @@ export function EventOverlay() {
   const chars = c.word.split('')
 
   return (
-    <div ref={root} aria-hidden className="pointer-events-none fixed inset-0 z-[45] grid place-items-center overflow-hidden" style={{ visibility: 'hidden' }}>
+    <div key={shown.id} ref={root} aria-hidden className="pointer-events-none fixed inset-0 z-[45] grid place-items-center overflow-hidden" style={{ visibility: 'hidden' }}>
       {shown.kind === 'FOUR' && (
         // broadcast lower-third: loud but never covers the score
         <div className="absolute inset-x-0 bottom-[12vh] lg:bottom-[6vh]">
@@ -128,7 +135,7 @@ export function EventOverlay() {
 
       {shown.kind === 'SIX' && (
         <>
-          <div className="dim absolute inset-0 bg-background/85" />
+          <div className="dim absolute inset-0 bg-background/80" />
           {[0, 1, 2].map((i) => (
             <div key={i} className="burst-ring absolute size-[128vmin] rounded-full border-[12px] will-change-transform" style={{ borderColor: c.color }} />
           ))}

@@ -81,7 +81,7 @@ const ScorecardTables = memo(function ScorecardTables({ derived, balls, classNam
                   </thead>
                   <tbody>
                     {played.map((b) => (
-                      <tr key={b.id} className={cn('border-t border-white/5', b.status === 'batting' && 'bg-primary/5')}>
+                      <tr key={b.id} className={cn('border-t border-white/8', b.status === 'batting' && 'bg-primary/8')}>
                         <th scope="row" className="px-2 py-1.5 text-left font-normal">
                           <span className="font-semibold">
                             {b.name}
@@ -96,7 +96,7 @@ const ScorecardTables = memo(function ScorecardTables({ derived, balls, classNam
                         <td className="px-2 py-1.5 text-right font-mono tabular text-muted-foreground">{b.strikeRate.toFixed(1)}</td>
                       </tr>
                     ))}
-                    <tr className="border-t border-white/5 text-muted-foreground">
+                    <tr className="border-t border-white/8 text-muted-foreground">
                       <th scope="row" className="px-2 py-1.5 text-left font-normal">
                         Extras <span className="text-xs">(wd {inn.extras.wides}, nb {inn.extras.noBalls}, b {inn.extras.byes}, lb {inn.extras.legByes})</span>
                       </th>
@@ -134,7 +134,7 @@ const ScorecardTables = memo(function ScorecardTables({ derived, balls, classNam
                   </thead>
                   <tbody>
                     {inn.bowling.map((b) => (
-                      <tr key={b.id} className={cn('border-t border-white/5', inn.currentBowlerId === b.id && 'bg-four/5')}>
+                      <tr key={b.id} className={cn('border-t border-white/8', inn.currentBowlerId === b.id && 'bg-four/8')}>
                         <th scope="row" className="px-2 py-1.5 text-left font-semibold">
                           {b.name}
                         </th>

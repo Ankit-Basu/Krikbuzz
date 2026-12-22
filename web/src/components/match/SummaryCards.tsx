@@ -15,7 +15,7 @@ export function SummaryCards() {
           key={`${s.game}-${s.innings}`}
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-xl border-l-2 border-primary bg-white/4 p-4"
+          className="relative overflow-hidden rounded-xl border-l-2 border-primary bg-white/6 p-4"
           aria-label={`Innings ${s.innings} summary`}
         >
           <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-primary">

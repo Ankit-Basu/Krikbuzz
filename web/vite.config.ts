@@ -38,6 +38,12 @@ export default defineConfig({
         importScripts: ['/push-sw.js'],
         runtimeCaching: [
           {
+            // the stadium pictures are too big to download up front; once seen they work offline too
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('.webp'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'kb-pictures', expiration: { maxEntries: 16, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+          },
+          {
             urlPattern: ({ url }) => url.pathname.startsWith('/api/matches') && !url.pathname.endsWith('/ask'),
             handler: 'NetworkFirst',
             method: 'GET',

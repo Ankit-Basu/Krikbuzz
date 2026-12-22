@@ -35,9 +35,21 @@ export function Leaderboard({ matchId, className }: { matchId: string; className
         <Trophy className="size-4 text-six" aria-hidden /> Leaderboard
       </h2>
       {rows.length === 0 ? (
-        <p className="rounded-2xl bg-white/4 px-4 py-6 text-center text-sm text-muted-foreground">
-          No points yet. Predict the next over to get on the board.
-        </p>
+        <div>
+          <p className="text-sm text-muted-foreground">Nobody has scored in this match yet. First place is open.</p>
+          <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {[
+              [10, 'right range'],
+              [3, 'one range off'],
+              [0, 'anything else'],
+            ].map(([points, what]) => (
+              <div key={what} className="flex flex-col rounded-xl bg-white/5 px-2 py-2.5">
+                <dt className="order-2 text-[11px] text-muted-foreground">{what}</dt>
+                <dd className="font-display text-2xl leading-tight font-black">{points}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       ) : (
         <ol className="flex flex-col gap-1.5" aria-label="Top fans by points">
           <AnimatePresence initial={false}>
@@ -48,7 +60,7 @@ export function Leaderboard({ matchId, className }: { matchId: string; className
                 initial={{ opacity: 0, x: -12 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                className={cn('flex items-center gap-3 rounded-xl px-3 py-2', r.userId === user?.id ? 'bg-primary/12 ring-1 ring-primary/35' : 'bg-white/3')}
+                className={cn('flex items-center gap-3 rounded-xl px-3 py-2', r.userId === user?.id ? 'bg-primary/12 ring-1 ring-primary/35' : 'bg-white/5')}
               >
                 <span className="w-6 text-center font-display text-lg font-black tabular" aria-label={`Rank ${r.rank}`}>
                   {r.rank === 1 ? <Crown className="mx-auto size-4 text-six" aria-hidden /> : r.rank <= 3 ? <Medal className={cn('mx-auto size-4', r.rank === 2 ? 'text-slate-300' : 'text-amber-600')} aria-hidden /> : r.rank}
@@ -61,8 +73,8 @@ export function Leaderboard({ matchId, className }: { matchId: string; className
                   {r.name}
                   {r.userId === user?.id && <span className="ml-1 text-xs text-primary">(you)</span>}
                 </span>
-                <span className="hidden text-xs text-muted-foreground sm:inline" title="Exact / close calls">
-                  {r.correct}✓ {r.close}≈
+                <span className="hidden text-xs text-muted-foreground sm:inline lg:max-xl:hidden" title="Predictions with the right range, and one range off">
+                  {r.correct} exact, {r.close} close
                 </span>
                 <span className="font-mono text-sm font-bold tabular">{r.points}</span>
               </motion.li>

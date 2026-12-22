@@ -21,8 +21,8 @@ export function Logo({ className }: { className?: string }) {
       <span className="relative grid size-7 place-items-center rounded-full bg-wicket transition-transform group-hover:rotate-45">
         <span className="absolute inset-x-1 top-1/2 h-px -translate-y-1/2 rotate-[-25deg] border-t border-dashed border-white/70" />
       </span>
-      <span className="font-display text-2xl leading-none font-extrabold tracking-wide uppercase max-[360px]:hidden">Krikbuzz</span>
-      <span className="rounded bg-primary px-1.5 py-0.5 font-display text-sm leading-none font-black tracking-wider text-primary-foreground uppercase">Live</span>
+      <span className="font-display text-2xl leading-none font-extrabold tracking-wide uppercase">Krikbuzz</span>
+      <span className="rounded bg-primary px-1.5 py-0.5 font-display text-sm leading-none font-black tracking-wider text-primary-foreground uppercase max-[379px]:hidden">Live</span>
     </Link>
   )
 }
@@ -47,7 +47,7 @@ export function Header({ children }: { children?: ReactNode }) {
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="panel panel-over w-56 rounded-xl">
                 <DropdownMenuLabel className="flex flex-col gap-1">
                   <span className="truncate">{user.name}</span>
                   <span className="truncate text-xs font-normal text-muted-foreground">{user.email}</span>
@@ -62,7 +62,7 @@ export function Header({ children }: { children?: ReactNode }) {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button size="sm" onClick={() => openDialog()} className="font-semibold" aria-label="Sign in or get a guest pass">
+            <Button size="sm" onClick={() => openDialog()} className="h-9 font-semibold" aria-label="Sign in or get a guest pass">
               <UserRound className="size-4" /> Sign in
             </Button>
           )}

@@ -1,4 +1,5 @@
 import type { Ball, Bucket, Team } from '@shared/cricket'
+import { toast } from 'sonner'
 import { useAuth } from './auth'
 
 /**
@@ -63,7 +64,11 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok) {
-    if (res.status === 401 && token && data.code === 'UNAUTHORIZED') useAuth.getState().logout()
+    // several requests can come back like this at once: say it for the first one only
+    if (res.status === 401 && data.code === 'UNAUTHORIZED' && token && token === useAuth.getState().token) {
+      useAuth.getState().logout()
+      toast('You have been signed out', { description: 'Your session ended. Sign in again to predict and chat.' })
+    }
     throw new ApiError(res.status, String(data.code ?? 'ERROR'), String(data.error ?? `Request failed (${res.status})`), data)
   }
   return data as T

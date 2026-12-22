@@ -41,7 +41,7 @@ export function chipTone(b: Pick<Ball, 'runsBat' | 'extraType' | 'wicket'>) {
   if (b.runsBat === 6) return 'bg-six text-black'
   if (b.runsBat === 4) return 'bg-four text-black'
   if (b.extraType) return 'bg-transparent text-six ring-1 ring-six/60'
-  if (b.runsBat === 0) return 'bg-white/8 text-muted-foreground'
+  if (b.runsBat === 0) return 'bg-white/8 text-white/80 ring-1 ring-white/20 ring-inset'
   return 'bg-white/90 text-black'
 }
 

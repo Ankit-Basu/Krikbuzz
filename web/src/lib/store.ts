@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Ball, BallEvent } from '@shared/cricket'
-import type { ChatMessage, GameInfo, InningsSummary, LeaderRow, OverResult, Snapshot } from './api'
+import type { AskResponse, ChatMessage, GameInfo, InningsSummary, LeaderRow, OverResult, Snapshot } from './api'
 
 export type ConnStatus = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'offline'
 
@@ -10,8 +10,17 @@ export interface Highlight {
   ball: Ball
 }
 
+/** One question to "Ask the match". Kept here, not in the panel, so changing tabs on a phone doesn't lose the answers. */
+export interface AskTurn {
+  id: number
+  q: string
+  a?: AskResponse
+  error?: string
+}
+
 interface MatchState {
   matchId: string | null
+  missing: boolean // the server says there is no such match
   title: string
   game: GameInfo | null
   balls: Ball[] // current game, ascending seq
@@ -28,6 +37,7 @@ interface MatchState {
   fromCache: boolean
   needsSnapshot: boolean
   simPaused: boolean
+  asks: AskTurn[]
 
   reset(matchId: string): void
   loadSnapshot(s: Snapshot, fromCache?: boolean): void
@@ -37,14 +47,16 @@ interface MatchState {
   setLeaderboard(rows: LeaderRow[]): void
   addOverResult(r: OverResult): void
   addSummary(s: InningsSummary): void
+  addAsk(id: number, q: string): void
+  answerAsk(id: number, r: Pick<AskTurn, 'a' | 'error'>): void
   set(p: Partial<MatchState>): void
 }
 
 const HIGHLIGHT_ORDER: Highlight['kind'][] = ['MATCH_END', 'INNINGS_END', 'WICKET', 'HUNDRED', 'FIFTY', 'SIX', 'FOUR']
 let highlightId = 0
 
-export const useMatch = create<MatchState>()((set, get) => ({
-  matchId: null,
+const EMPTY = {
+  missing: false,
   title: '',
   game: null,
   balls: [],
@@ -61,34 +73,35 @@ export const useMatch = create<MatchState>()((set, get) => ({
   fromCache: false,
   needsSnapshot: false,
   simPaused: false,
+  asks: [],
+} satisfies Partial<MatchState>
 
-  reset: (matchId) =>
-    set({
-      matchId,
-      title: '',
-      game: null,
-      balls: [],
-      lastSeq: 0,
-      commentary: {},
-      chat: [],
-      leaderboard: [],
-      overResults: [],
-      summaries: [],
-      viewers: 0,
-      conn: 'idle',
-      highlight: null,
-      fromCache: false,
-      needsSnapshot: false,
-    }),
+export const useMatch = create<MatchState>()((set, get) => ({
+  matchId: null,
+  ...EMPTY,
+
+  reset: (matchId) => set({ matchId, ...EMPTY }),
 
   loadSnapshot: (s, fromCache = false) => {
+    const st = get()
+    // asked for just before a new game began: what the socket has told us since is newer
+    if (st.game && s.game && s.game.game < st.game.game) return
+    const lastSeq = Math.max(s.latestSeq, s.balls.at(-1)?.seq ?? 0)
+    // balls that arrived over the socket while the snapshot was on its way stay on top of it
+    const newer = st.balls.filter((b) => b.seq > lastSeq && b.game === s.game?.game)
     const commentary: MatchState['commentary'] = {}
-    for (const b of s.balls) if (b.commentary) commentary[b.seq] = { text: b.commentary, source: b.commentarySource ?? 'template' }
+    for (const b of newer) if (st.commentary[b.seq]) commentary[b.seq] = st.commentary[b.seq]!
+    for (const b of s.balls) {
+      const known = st.commentary[b.seq]
+      if (known?.source === 'ai') commentary[b.seq] = known
+      else if (b.commentary) commentary[b.seq] = { text: b.commentary, source: b.commentarySource ?? 'template' }
+    }
     set({
+      missing: false,
       title: s.match.title,
       game: s.game,
-      balls: s.balls,
-      lastSeq: Math.max(s.latestSeq, s.balls.at(-1)?.seq ?? 0),
+      balls: newer.length ? s.balls.concat(newer) : s.balls,
+      lastSeq: newer.at(-1)?.seq ?? lastSeq,
       commentary,
       summaries: s.summaries,
       viewers: s.viewers,
@@ -104,7 +117,7 @@ export const useMatch = create<MatchState>()((set, get) => ({
   applyBalls: (incoming, { replay }) => {
     const st = get()
     let { lastSeq, balls, game } = st
-    const commentary = { ...st.commentary }
+    let commentary = { ...st.commentary }
     let gap = false
     let needsSnapshot = st.needsSnapshot
     let highlight: Highlight | null = null
@@ -121,6 +134,7 @@ export const useMatch = create<MatchState>()((set, get) => ({
         // a new game in the forever-looping demo: start a fresh card and fetch team sheets
         if (b.game > game.game) {
           balls = []
+          commentary = {}
           needsSnapshot = true
           game = { ...game, game: b.game, status: 'live', result: null }
         } else continue
@@ -155,6 +169,8 @@ export const useMatch = create<MatchState>()((set, get) => ({
   setLeaderboard: (rows) => set({ leaderboard: rows }),
   addOverResult: (r) => set((s) => ({ overResults: [...s.overResults.filter((x) => !(x.game === r.game && x.innings === r.innings && x.over === r.over)), r].slice(-40) })),
   addSummary: (sum) => set((s) => ({ summaries: [sum, ...s.summaries.filter((x) => !(x.game === sum.game && x.innings === sum.innings))] })),
+  addAsk: (id, q) => set((s) => ({ asks: [...s.asks.slice(-7), { id, q }] })),
+  answerAsk: (id, r) => set((s) => ({ asks: s.asks.map((t) => (t.id === id ? { ...t, ...r } : t)) })),
   set: (p) => set(p),
 }))
 

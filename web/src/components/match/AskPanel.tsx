@@ -6,16 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, ApiError, type AskResponse } from '@/lib/api'
 import { prefersReducedMotion, speak, speechRecognition } from '@/lib/device'
+import { useMatch } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 const SUGGESTIONS = ['Who is the top scorer?', 'What is the required run rate?', 'Who is bowling?', 'How many sixes so far?', 'Best bowling figures?', 'Who will win?']
-
-interface Turn {
-  id: number
-  q: string
-  a?: AskResponse
-  error?: string
-}
 
 const SOURCE = {
   rules: { icon: BadgeCheck, label: 'From match data', tone: 'text-primary bg-primary/12' },
@@ -24,9 +18,9 @@ const SOURCE = {
 } as const
 
 export function AskPanel({ matchId, className }: { matchId: string; className?: string }) {
-  const [turns, setTurns] = useState<Turn[]>([])
+  const turns = useMatch((s) => s.asks)
   const [q, setQ] = useState('')
-  const [busy, setBusy] = useState(false)
+  const busy = useMatch((s) => s.asks.some((t) => !t.a && !t.error))
   const [listening, setListening] = useState(false)
   const [voiceOk, setVoiceOk] = useState(false)
   const rec = useRef<ReturnType<typeof speechRecognition>>(null)
@@ -46,17 +40,15 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
     const text = question.trim()
     if (text.length < 2 || busy) return
     const id = Date.now()
-    setTurns((t) => [...t.slice(-7), { id, q: text }])
+    const { addAsk, answerAsk } = useMatch.getState()
+    addAsk(id, text)
     setQ('')
-    setBusy(true)
     try {
       const a = await api<AskResponse>(`/matches/${matchId}/ask`, { body: { question: text }, patient: true })
-      setTurns((t) => t.map((x) => (x.id === id ? { ...x, a } : x)))
+      answerAsk(id, { a })
       if (voice) speak(a.answer)
     } catch (e) {
-      setTurns((t) => t.map((x) => (x.id === id ? { ...x, error: (e as ApiError).message } : x)))
-    } finally {
-      setBusy(false)
+      answerAsk(id, { error: (e as ApiError).message })
     }
   }
 
@@ -101,7 +93,7 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
             <p className="mb-3 text-sm text-muted-foreground">Ask anything about this match. If the data can't answer it, I'll say so instead of guessing.</p>
             <div className="flex flex-wrap gap-2">
               {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" onClick={() => void ask(s)} className="rounded-full border border-white/10 bg-white/4 px-3 py-1.5 text-xs transition-colors hover:border-primary/50 hover:bg-primary/10">
+                <button key={s} type="button" onClick={() => void ask(s)} className="rounded-full border border-white/14 bg-white/6 px-3 py-2 text-left text-xs transition-colors hover:border-primary/60 hover:bg-primary/12">
                   {s}
                 </button>
               ))}
@@ -114,10 +106,10 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
                 const src = t.a ? SOURCE[t.a.source] : null
                 return (
                   <motion.li key={t.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-1.5">
-                    <span className="self-end rounded-2xl rounded-br-md bg-white/8 px-3 py-1.5 text-sm">{t.q}</span>
-                    <div className="max-w-[95%] rounded-xl rounded-bl-sm bg-white/5 px-3 py-2.5 ring-1 ring-border">
+                    <span className="self-end rounded-2xl rounded-br-md bg-white/12 px-3 py-1.5 text-sm">{t.q}</span>
+                    <div className="max-w-[95%] rounded-xl rounded-bl-sm bg-white/6 px-3 py-2.5 ring-1 ring-white/12">
                       {t.error ? (
-                        <p className="text-sm text-wicket" role="alert">
+                        <p className="text-sm text-wicket-soft" role="alert">
                           {t.error}{' '}
                           <button type="button" className="underline" onClick={() => void ask(t.q)}>
                             Ask again
@@ -137,11 +129,11 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
                               </span>
                             )}
                             {t.a.facts.slice(0, 3).map((f) => (
-                              <span key={f} className="rounded-full bg-white/6 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                              <span key={f} className="rounded-full bg-white/8 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
                                 {f}
                               </span>
                             ))}
-                            <button type="button" onClick={() => speak(t.a!.answer)} className="ml-auto rounded-full p-1 text-muted-foreground hover:text-foreground" aria-label="Read answer aloud">
+                            <button type="button" onClick={() => speak(t.a!.answer)} className="ml-auto grid size-7 place-items-center rounded-full text-muted-foreground hover:text-foreground" aria-label="Read answer aloud">
                               <Volume2 className="size-3.5" />
                             </button>
                           </div>
@@ -156,11 +148,21 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
         )}
       </div>
 
-      <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-white/6 p-3">
+      <div className="border-t border-white/10 p-3">
+        {turns.length > 0 && (
+          <div className="scrollbar-none -mx-3 mb-2.5 flex gap-1.5 overflow-x-auto px-3" role="group" aria-label="Suggested questions">
+            {SUGGESTIONS.filter((s) => s !== turns.at(-1)!.q).map((s) => (
+              <button key={s} type="button" onClick={() => void ask(s)} disabled={busy} className="shrink-0 rounded-full border border-white/14 bg-white/6 px-3 py-1.5 text-xs whitespace-nowrap transition-colors hover:border-primary/60 hover:bg-primary/12 disabled:opacity-50">
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+      <form onSubmit={onSubmit} className="flex items-center gap-2">
         <label htmlFor={inputId} className="sr-only">
           Ask a question about the match
         </label>
-        <Input id={inputId} value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder={listening ? 'Listening…' : 'Who is the top scorer?'} className="h-11 rounded-full bg-white/5 px-4" />
+        <Input id={inputId} value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} autoComplete="off" enterKeyHint="send" placeholder={listening ? 'Listening…' : 'Ask about this match'} className="composer h-11 rounded-full bg-white/6 px-4" />
         {voiceOk && (
           <Button type="button" size="icon" variant={listening ? 'destructive' : 'secondary'} className="size-11 shrink-0 rounded-full" onClick={toggleVoice} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Ask by voice'}>
             {listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
@@ -170,6 +172,7 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
           {busy ? <Loader2 className="size-4 animate-spin" /> : <SendHorizonal className="size-4" />}
         </Button>
       </form>
+      </div>
     </section>
   )
 }

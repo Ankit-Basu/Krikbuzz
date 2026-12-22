@@ -174,8 +174,8 @@
   /*
    * Glass, two ways.
    * .glass blurs what is really behind it, for the few panes that sit on the stadium picture.
-   * .panel looks the same without the cost: the match page's backdrop is a picture that is already out of focus
-   * (.match-backdrop), so a see-through pane over it reads as frosted glass and nothing is blurred while balls arrive.
+   * .panel looks the same without the cost: the picture behind it is already out of focus (.backdrop-glass), so a
+   * see-through pane over it reads as frosted glass and nothing is blurred while balls arrive.
    * The landing page does the same for its second section: the stadium goes out of focus (.stage-soft) as it scrolls in.
    * (Only the standard property is written here; the build adds Safari's prefixed one.)
    */
@@ -195,13 +195,50 @@
     background: linear-gradient(150deg, oklch(1 0 0 / 0.1), oklch(1 0 0 / 0.03) 45%), oklch(0.165 0.02 230 / 0.86);
     backdrop-filter: blur(18px) saturate(1.4);
   }
-  .match-backdrop {
+  .backdrop {
     position: fixed;
     inset: 0;
+    height: 100lvh;
     z-index: -10;
-    background: var(--background) center / cover no-repeat;
+    overflow: hidden;
+    background: #0a1016;
     pointer-events: none;
   }
+  /* zoomed in on the stand and the floodlights; the bright pitch below would cut across the panels */
+  .backdrop img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: max(150vw, 178lvh);
+    max-width: none;
+    aspect-ratio: 16 / 9;
+    transform: translateX(-9%);
+  }
+  /* the middle of the page, as wide as the panels, fading into the sharp picture on both sides */
+  .backdrop-glass {
+    position: absolute;
+    inset: 0;
+    mask-image: linear-gradient(90deg, #0000 calc(50% - 41rem), #000 calc(50% - 39.5rem), #000 calc(50% + 39.5rem), #0000 calc(50% + 41rem));
+  }
+  .backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(oklch(0.13 0.02 235 / 0.5), oklch(0.13 0.02 235 / 0.72) 45%, oklch(0.13 0.02 235 / 0.95));
+  }
+  /* what sits above and below the panel that fills a phone screen: header, score, gaps, tab bar */
+  .match {
+    --tabs: calc(3.75rem + 1px + env(safe-area-inset-bottom));
+    --around: calc(3.5rem + 3.5rem + 2.25rem + var(--tabs));
+  }
+  /* with the keyboard up there is no room for the tab bar */
+  @media (max-height: 560px) {
+    .match:has(.composer:focus) { --tabs: 0rem; }
+    .match:has(.composer:focus) .tab-bar { display: none; }
+  }
+  .event-tag { animation: event-tag 2.4s ease-out both; }
+  .under-tag { animation: under-tag 2.4s ease-out both; }
+  .scrollbar-none { scrollbar-width: none; }
 
   /* ---------------------------------------------------------------- landing page: the stadium */
   .stadium {
@@ -354,6 +391,8 @@
 @keyframes flap-out { to { transform: rotateX(-90deg); } }
 @keyframes flap-in { from { transform: rotateX(90deg); } }
 
+@keyframes event-tag { from { opacity: 0; scale: 0.7; } 8%, 80% { opacity: 1; scale: 1; } to { opacity: 0; } }
+@keyframes under-tag { from { opacity: 1; } 6%, 84% { opacity: 0; } to { opacity: 1; } }
 @keyframes shout { from { transform: scale(0.6); opacity: 0; } }
 @keyframes ball-lands { from { opacity: 0; transform: translateX(260px); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
 
@@ -369,3 +408,17 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Toasts: the same dark glass as dialogs (components/ui/sonner.tsx) */
+.toast[data-sonner-toast][data-styled] {
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  color: var(--foreground);
+  background: linear-gradient(150deg, oklch(1 0 0 / 0.1), oklch(1 0 0 / 0.03) 45%), oklch(0.165 0.02 230 / 0.9);
+  border: 1px solid oklch(1 0 0 / 0.16);
+  border-radius: 0.875rem;
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 12px 28px -12px oklch(0 0 0 / 0.8);
+  backdrop-filter: blur(16px) saturate(1.4);
+  font-family: var(--font-sans);
+}
+.toast[data-sonner-toast][data-styled] [data-description] { color: var(--muted-foreground); }

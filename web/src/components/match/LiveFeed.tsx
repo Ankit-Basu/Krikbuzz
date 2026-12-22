@@ -29,7 +29,7 @@ const BallRow = memo(function BallRow({ b, fresh, older }: { b: Ball; fresh: boo
         'grid grid-cols-[auto_1fr] gap-3 rounded-2xl px-3 py-2.5',
         older && 'feed-row',
         fresh && 'animate-in fade-in duration-300',
-        b.wicket ? 'bg-wicket/10 ring-1 ring-wicket/25' : b.runsBat === 6 ? 'bg-six/8 ring-1 ring-six/20' : b.runsBat === 4 ? 'bg-four/8 ring-1 ring-four/20' : 'bg-white/3',
+        b.wicket ? 'bg-wicket/10 ring-1 ring-wicket/25' : b.runsBat === 6 ? 'bg-six/8 ring-1 ring-six/20' : b.runsBat === 4 ? 'bg-four/8 ring-1 ring-four/20' : 'bg-white/5',
       )}
     >
       <div className="flex flex-col items-center gap-1">
@@ -73,11 +73,11 @@ const BallRow = memo(function BallRow({ b, fresh, older }: { b: Ball; fresh: boo
 function OverDivider({ b, runs }: { b: Ball; runs: number }) {
   return (
     <li className="flex items-center gap-3 px-1 py-1 text-xs text-muted-foreground" aria-label={`End of over ${b.over + 1}, ${runs} runs`}>
-      <span className="h-px flex-1 bg-gradient-to-r from-transparent to-white/15" />
-      <span className="rounded-full bg-white/6 px-2.5 py-1 font-semibold">
+      <span className="h-px flex-1 bg-white/10" />
+      <span className="rounded-full bg-white/8 px-2.5 py-1 font-semibold">
         End of over {b.over + 1} · <span className="text-foreground">{runs} run{runs === 1 ? '' : 's'}</span> · {b.battingTeam} {b.score.runs}/{b.score.wickets}
       </span>
-      <span className="h-px flex-1 bg-gradient-to-l from-transparent to-white/15" />
+      <span className="h-px flex-1 bg-white/10" />
     </li>
   )
 }
@@ -147,11 +147,14 @@ export function LiveFeed({ className }: { className?: string }) {
   return (
     <section aria-labelledby="feed-title" className={cn('panel flex min-h-0 flex-col rounded-3xl', className)}>
       <div className="flex items-center justify-between px-5 pt-4 pb-2">
-        <h2 id="feed-title" className="flex items-center gap-2 text-base font-semibold tracking-tight">
+        <h2 id="feed-title" className="flex items-center gap-2 text-base font-semibold tracking-tight whitespace-nowrap">
           <Radio className="size-4 text-primary" aria-hidden /> Ball by ball
         </h2>
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Bot className="size-3.5" aria-hidden /> AI commentary, fact-checked
+        <span className="flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground">
+          <Bot className="size-3.5" aria-hidden />
+          <span>
+            AI<span className="max-[389px]:hidden"> commentary</span>, fact-checked
+          </span>
         </span>
       </div>
       {/* on desktop the feed has a fixed height, so it can be its own layout root: a new ball never re-lays-out the page */}

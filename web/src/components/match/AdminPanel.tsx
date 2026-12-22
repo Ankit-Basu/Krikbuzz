@@ -15,11 +15,11 @@ export function AdminPanel({ matchId }: { matchId: string }) {
   const [busy, setBusy] = useState<string | null>(null)
   if (user?.role !== 'admin') return null
 
-  async function run(action: string, extra: Record<string, unknown> = {}) {
+  async function run(action: string, extra: Record<string, unknown> = {}, done = 'Done') {
     setBusy(action)
     try {
       await api(`/matches/${matchId}/simulate`, { body: { action, ...extra } })
-      toast.success(`Simulator: ${action.replace('_', ' ')}`)
+      toast.success(done)
     } catch (e) {
       toast.error((e as ApiError).message)
     } finally {
@@ -28,11 +28,11 @@ export function AdminPanel({ matchId }: { matchId: string }) {
   }
 
   const actions = [
-    { id: 'ball', label: 'Bowl 1 ball now', icon: Zap, body: {} },
-    { id: 'ball6', label: 'Bowl 6 balls', icon: FastForward, body: { count: 6 }, action: 'ball' },
-    paused ? { id: 'resume', label: 'Resume feed', icon: Play, body: {} } : { id: 'pause', label: 'Pause 60s', icon: Pause, body: { durationSec: 60 } },
-    { id: 'fast', label: 'Speed: 1 ball / 1s', icon: Gauge, body: { intervalMs: 1000 }, action: 'speed' },
-    { id: 'normal', label: 'Speed: 1 ball / 2.5s', icon: Gauge, body: { intervalMs: 2500 }, action: 'speed' },
+    { id: 'ball', label: 'Bowl 1 ball now', icon: Zap, body: {}, done: 'One ball bowled' },
+    { id: 'ball6', label: 'Bowl 6 balls', icon: FastForward, body: { count: 6 }, action: 'ball', done: 'Six balls bowled' },
+    paused ? { id: 'resume', label: 'Resume now', icon: Play, body: {}, done: 'Play resumes' } : { id: 'pause', label: 'Pause for 60 seconds', icon: Pause, body: { durationSec: 60 }, done: 'Paused for 60 seconds' },
+    { id: 'fast', label: 'A ball every second', icon: Gauge, body: { intervalMs: 1000 }, action: 'speed', done: 'Now a ball every second' },
+    { id: 'normal', label: 'A ball every 2.5 seconds', icon: Gauge, body: { intervalMs: 2500 }, action: 'speed', done: 'Now a ball every 2.5 seconds' },
   ]
 
   return (
@@ -42,14 +42,14 @@ export function AdminPanel({ matchId }: { matchId: string }) {
           <Shield className="size-3.5" /> <span className="hidden sm:inline">Admin</span>
         </Button>
       </SheetTrigger>
-      <SheetContent className="panel panel-over border-white/10">
+      <SheetContent className="panel panel-over overflow-y-auto border-white/10">
         <SheetHeader>
           <SheetTitle className="text-lg font-semibold">Match control</SheetTitle>
-          <SheetDescription>POST /api/matches/{matchId}/simulate · admin only, checked on the server.</SheetDescription>
+          <SheetDescription>Runs the simulator for everyone watching this match. The server checks that you are an admin.</SheetDescription>
         </SheetHeader>
-        <div className="grid gap-2 px-4">
+        <div className="grid gap-2 px-4 pb-6">
           {actions.map((a) => (
-            <Button key={a.id} variant="secondary" className="h-11 justify-start gap-2" disabled={busy !== null} onClick={() => run(a.action ?? a.id, a.body)}>
+            <Button key={a.id} variant="secondary" className="h-11 justify-start gap-2" disabled={busy !== null} onClick={() => run(a.action ?? a.id, a.body, a.done)}>
               <a.icon className="size-4" /> {a.label}
             </Button>
           ))}
@@ -57,7 +57,7 @@ export function AdminPanel({ matchId }: { matchId: string }) {
           <HoldButton
             className="mt-3 h-11 rounded-md border border-wicket/40 px-4 text-sm font-medium"
             disabled={busy !== null}
-            onHold={() => run('new_game')}
+            onHold={() => run('new_game', {}, 'New game started')}
             confirmText="End the current match for everyone and start a new game?"
           >
             <RotateCcw className="size-4" aria-hidden /> Start a new game

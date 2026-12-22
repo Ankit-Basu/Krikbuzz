@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { Ball } from '@shared/cricket'
-import { api, wsUrl, type ChatMessage, type InningsSummary, type LeaderRow, type OverResult, type Snapshot } from './api'
+import { api, ApiError, wsUrl, type ChatMessage, type InningsSummary, type LeaderRow, type OverResult, type Snapshot } from './api'
 import { loadCachedSnapshot, saveSnapshot } from './offline'
 import { useMatch } from './store'
 
@@ -15,13 +15,21 @@ type ServerMessage =
   | { type: 'innings_summary'; summary: InningsSummary }
   | { type: 'presence'; viewers: number }
   | { type: 'game_start'; game: number }
-  | { type: 'sim_status'; paused: boolean }
+  | { type: 'sim_status'; paused: boolean; pausedUntil: number | null }
   | { type: 'pong'; t: number }
 
 export const matchEvents = new EventTarget() // over_result etc. for components that react to events
 
+// A phone can lose its network without the socket ever closing. With a ball every few seconds, this much silence
+// (and no answer to a ping) means the line is dead.
+const SILENT_MS = 12_000
+
+/** An answer can arrive after the fan has moved on to another match. */
+const isOpen = (matchId: string) => useMatch.getState().matchId === matchId
+
 async function fetchSnapshot(matchId: string) {
   const snap = await api<Snapshot>(`/matches/${matchId}`)
+  if (!isOpen(matchId)) return snap
   useMatch.getState().loadSnapshot(snap)
   saveSnapshot(matchId, snap)
   return snap
@@ -33,6 +41,7 @@ async function fetchSnapshot(matchId: string) {
  * - reconnect: exponential backoff + jitter, always resuming from the last seq we applied, so the
  *   server replays every missed ball in order before live ones (dedupe by seq makes it idempotent)
  * - a detected gap is backfilled over REST
+ * - a line that has gone quiet is replaced, even if the browser still calls it open
  */
 export function useMatchSocket(matchId: string) {
   useEffect(() => {
@@ -41,7 +50,8 @@ export function useMatchSocket(matchId: string) {
     let ws: WebSocket | null = null
     let retry = 0
     let timer: number | undefined
-    let ping: number | undefined
+    let pauseTimer: number | undefined
+    let heardAt = 0
     let disposed = false
     let backfilling = false
 
@@ -64,7 +74,17 @@ export function useMatchSocket(matchId: string) {
       }
     }
 
+    const loadExtras = () => {
+      api<{ messages: ChatMessage[] }>(`/matches/${matchId}/chat`)
+        .then((r) => isOpen(matchId) && useMatch.getState().addChat(r.messages, true))
+        .catch(() => {})
+      api<{ leaderboard: LeaderRow[] }>(`/matches/${matchId}/leaderboard`)
+        .then((r) => isOpen(matchId) && useMatch.getState().setLeaderboard(r.leaderboard))
+        .catch(() => {})
+    }
+
     const onMessage = (ev: MessageEvent<string>) => {
+      heardAt = Date.now()
       const msg = JSON.parse(ev.data) as ServerMessage
       const st = useMatch.getState()
       switch (msg.type) {
@@ -80,8 +100,13 @@ export function useMatchSocket(matchId: string) {
           // the server's history is shorter than ours (database was reset): start clean
           if (msg.latestSeq < st.lastSeq) {
             st.reset(matchId)
-            void fetchSnapshot(matchId).then(() => reconnect(0))
+            void fetchSnapshot(matchId).then(() => reconnect(0)).catch(() => reconnect())
+            loadExtras()
           }
+          break
+        case 'replay_done':
+          // caught up: whatever we started from, this is the live match now
+          st.set({ fromCache: false })
           break
         case 'commentary':
           st.setCommentary(msg.seq, msg.text, msg.source)
@@ -107,6 +132,9 @@ export function useMatchSocket(matchId: string) {
           break
         case 'sim_status':
           st.set({ simPaused: msg.paused })
+          // a pause runs out by itself, and the server doesn't announce that
+          window.clearTimeout(pauseTimer)
+          if (msg.pausedUntil) pauseTimer = window.setTimeout(() => useMatch.getState().set({ simPaused: false }), Math.max(0, msg.pausedUntil - Date.now()))
           break
       }
     }
@@ -115,20 +143,26 @@ export function useMatchSocket(matchId: string) {
       if (disposed) return
       const since = useMatch.getState().lastSeq
       useMatch.getState().set({ conn: retry === 0 ? 'connecting' : 'reconnecting' })
-      ws = new WebSocket(wsUrl(`/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`))
-      ws.onopen = () => {
+      const socket = (ws = new WebSocket(wsUrl(`/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`)))
+      heardAt = Date.now()
+      socket.onopen = () => {
         retry = 0
         useMatch.getState().set({ conn: 'live' })
-        ping = window.setInterval(() => ws?.readyState === WebSocket.OPEN && ws.send('{"type":"ping"}'), 20_000)
       }
-      ws.onmessage = onMessage
-      ws.onclose = () => {
-        window.clearInterval(ping)
-        if (disposed) return
+      socket.onmessage = onMessage
+      socket.onclose = () => {
+        ws = null
         useMatch.getState().set({ conn: navigator.onLine ? 'reconnecting' : 'offline' })
         reconnect()
       }
-      ws.onerror = () => ws?.close()
+    }
+
+    /** Lets go of the current socket. Its close event must not start another reconnect, or the two would chase each other. */
+    const drop = () => {
+      if (!ws) return
+      ws.onopen = ws.onmessage = ws.onclose = null
+      ws.close()
+      ws = null
     }
 
     const reconnect = (delay?: number) => {
@@ -136,15 +170,24 @@ export function useMatchSocket(matchId: string) {
       const wait = delay ?? Math.min(15_000, 500 * 2 ** retry) * (0.6 + Math.random() * 0.8)
       retry++
       timer = window.setTimeout(() => {
-        if (ws && ws.readyState <= WebSocket.OPEN) ws.close()
+        drop()
         connect()
       }, wait)
     }
 
+    const watchdog = window.setInterval(() => {
+      if (!ws || document.visibilityState !== 'visible') return
+      const quiet = Date.now() - heardAt
+      if (quiet > SILENT_MS) {
+        useMatch.getState().set({ conn: navigator.onLine ? 'reconnecting' : 'offline' })
+        reconnect(0)
+      } else if (quiet > SILENT_MS / 3 && ws.readyState === WebSocket.OPEN) ws.send('{"type":"ping"}')
+    }, 3000)
+
     const onOnline = () => reconnect(0)
     const onOffline = () => useMatch.getState().set({ conn: 'offline' })
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && (!ws || ws.readyState === WebSocket.CLOSED)) reconnect(0)
+      if (document.visibilityState === 'visible' && (!ws || Date.now() - heardAt > SILENT_MS)) reconnect(0)
     }
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
@@ -154,25 +197,23 @@ export function useMatchSocket(matchId: string) {
     void (async () => {
       try {
         await fetchSnapshot(matchId)
-      } catch {
+      } catch (e) {
+        if (disposed) return
+        if (e instanceof ApiError && e.status === 404) return useMatch.getState().set({ missing: true })
         const cached = loadCachedSnapshot(matchId)
         if (cached) useMatch.getState().loadSnapshot(cached, true)
         else useMatch.getState().set({ conn: 'offline' })
       }
-      api<{ messages: ChatMessage[] }>(`/matches/${matchId}/chat`)
-        .then((r) => useMatch.getState().addChat(r.messages, true))
-        .catch(() => {})
-      api<{ leaderboard: LeaderRow[] }>(`/matches/${matchId}/leaderboard`)
-        .then((r) => useMatch.getState().setLeaderboard(r.leaderboard))
-        .catch(() => {})
+      loadExtras()
       connect()
     })()
 
     return () => {
       disposed = true
       window.clearTimeout(timer)
-      window.clearInterval(ping)
-      ws?.close()
+      window.clearTimeout(pauseTimer)
+      window.clearInterval(watchdog)
+      drop()
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
       document.removeEventListener('visibilitychange', onVisible)
