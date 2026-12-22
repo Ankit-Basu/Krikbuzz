@@ -148,6 +148,12 @@ export class Store {
     ]);
   }
 
+  /** First ball still stored (older games are pruned). */
+  async oldestSeq(matchId: string): Promise<number> {
+    const { rows } = await this.db.query<{ s: number | null }>(`SELECT MIN(seq) AS s FROM balls WHERE match_id = $1`, [matchId]);
+    return Number(rows[0]?.s ?? 0);
+  }
+
   async latestSeq(matchId: string): Promise<number> {
     const { rows } = await this.db.query<{ s: number | null }>(`SELECT MAX(seq) AS s FROM balls WHERE match_id = $1`, [matchId]);
     return Number(rows[0]?.s ?? 0);

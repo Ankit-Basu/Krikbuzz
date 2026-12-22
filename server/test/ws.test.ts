@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { collect, startTestApp, type TestApp } from './helpers.js';
 
@@ -76,6 +76,20 @@ describe('WebSocket hub (M3)', () => {
     await new Promise((r) => setTimeout(r, 300));
     expect(seqs.length).toBe(latest + 4);
     seqs.forEach((s, k) => expect(s).toBe(k + 1));
+    ws.close();
+  });
+
+  it('replays everything that is left from memory, not the database, once old games are pruned', async () => {
+    delete (t.sys.hub.ring('demo') as { since?: unknown }).since; // undo the override above
+    await t.sys.db.query('DELETE FROM balls WHERE seq <= 3');
+    const ring = t.sys.hub.ring('demo');
+    while (ring.firstSeq <= 3) (ring as unknown as { items: unknown[] }).items.shift();
+    const fromDb = vi.spyOn(t.sys.store, 'ballsSince');
+    const { msgs, ws } = await collect(`${t.wsUrl}?matchId=demo&since=0`, (m) => m.some((x) => x.type === 'replay_done'));
+    const seqs = balls(msgs).map((b) => b.seq);
+    expect(seqs).toEqual(Array.from({ length: ring.lastSeq - 3 }, (_, i) => i + 4));
+    expect(fromDb).not.toHaveBeenCalled();
+    fromDb.mockRestore();
     ws.close();
   });
 

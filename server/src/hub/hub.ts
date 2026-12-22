@@ -43,6 +43,10 @@ export class BallRing {
     return out;
   }
 
+  get firstSeq() {
+    return this.items[0]?.seq ?? 0;
+  }
+
   get lastSeq() {
     return this.items[this.items.length - 1]?.seq ?? 0;
   }
@@ -183,9 +187,12 @@ export class Hub {
   }
 
   private async replay(client: Client, since: number) {
-    const ring = this.ring(client.matchId).since(since);
-    if (ring) {
-      for (const json of ring) this.sendBallJson(client, json);
+    const ring = this.ring(client.matchId);
+    let recent = ring.since(since);
+    // older than the ring, but the database has nothing older either (retention): the ring is still the full answer
+    if (!recent && ring.firstSeq && ring.firstSeq <= (await this.store.oldestSeq(client.matchId))) recent = ring.since(ring.firstSeq - 1);
+    if (recent) {
+      for (const json of recent) this.sendBallJson(client, json);
       return;
     }
     // ring does not cover it: page through the DB in seq order
