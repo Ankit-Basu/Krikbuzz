@@ -199,7 +199,7 @@ export async function answerQuestion(question: string, facts: MatchFacts, llm: L
   const q = question.trim();
   const rules = answerByRules(q, facts);
   if (rules) return rules;
-  if (!llm.canSpend('interactive')) return refuse(llm.available ? 'llm_budget' : 'unknown');
+  if (!llm.canSpend('interactive', 'smart')) return refuse(llm.available ? 'llm_budget' : 'unknown');
 
   try {
     const raw = await llm.chat({

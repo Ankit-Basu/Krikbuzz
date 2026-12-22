@@ -207,3 +207,37 @@ describe('ask the match (M6b)', () => {
     expect((await t.http.post('/api/matches/demo/ask').send({})).status).toBe(400);
   });
 });
+
+describe('AI budget', () => {
+  it('writes an AI innings summary only once someone is there to read it', async () => {
+    let smartCalls = 0;
+    const app = await startTestApp({
+      llm: {
+        available: true,
+        provider: 'fake',
+        canSpend: () => true,
+        stats: () => ({ calls: 0, failures: 0, rateLimited: 0, circuitOpenUntil: 0 }),
+        chat: async (o) => {
+          if (o.model === 'smart') smartCalls++;
+          return '{"summary":"A steady innings with wickets shared around."}';
+        },
+      },
+    });
+    const summary = async () => (await app.http.get('/api/matches/demo')).body.summaries.find((s: { innings: number }) => s.innings === 1);
+    try {
+      while (!(await summary())) await app.tick(6); // nobody is watching
+      expect((await summary()).source).toBe('template');
+      expect(smartCalls).toBe(0);
+      const upgraded = await eventually(async () => {
+        await app.sys.presence.report('demo', 1); // a fan opens the match
+        await app.tick(6);
+        const s = await summary();
+        return s?.source === 'ai' && s;
+      });
+      expect(upgraded.summary).toBe('A steady innings with wickets shared around.');
+      expect(smartCalls).toBe(1);
+    } finally {
+      await app.close();
+    }
+  });
+});

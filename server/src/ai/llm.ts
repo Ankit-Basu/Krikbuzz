@@ -37,9 +37,8 @@ export interface KeyStats {
   id: string; // "…abcd", never the key
   calls: number;
   rateLimited: number;
-  remainingToday: number | null;
-  coolingForSec: number;
   disabled: boolean;
+  models: Record<string, { remainingToday: number | null; coolingForSec: number }>;
 }
 
 export interface Llm {
@@ -47,8 +46,14 @@ export interface Llm {
   readonly provider: string;
   chat(opts: ChatOptions): Promise<string>;
   /** Can a call for this purpose be made right now without eating into reserved budget? */
-  canSpend(purpose: Purpose): boolean;
+  canSpend(purpose: Purpose, model?: 'fast' | 'smart'): boolean;
   stats(): { calls: number; failures: number; rateLimited: number; circuitOpenUntil: number; keys?: KeyStats[] };
+}
+
+/** Providers limit each model separately, so one model running out must not switch off the others. */
+interface Quota {
+  remainingToday: number | null; // from x-ratelimit-remaining-requests (Groq: requests per day)
+  cooldownUntil: number;
 }
 
 interface KeyState {
@@ -56,8 +61,7 @@ interface KeyState {
   id: string;
   calls: number;
   rateLimited: number;
-  remainingToday: number | null; // from x-ratelimit-remaining-requests (Groq: requests per day)
-  cooldownUntil: number;
+  quotas: Map<string, Quota>; // by model name
   disabled: boolean; // 401/403: wrong or revoked key
 }
 
@@ -97,7 +101,7 @@ export class OpenAiCompatibleLlm implements Llm {
   constructor(private cfg: Config['llm']) {
     this.buckets = { commentary: new Bucket(cfg.commentaryRpm), interactive: new Bucket(cfg.interactiveRpm) };
     const list = cfg.apiKeys?.length ? cfg.apiKeys : cfg.apiKey ? [cfg.apiKey] : [];
-    this.keys = list.map((key) => ({ key, id: `…${key.slice(-4)}`, calls: 0, rateLimited: 0, remainingToday: null, cooldownUntil: 0, disabled: false }));
+    this.keys = list.map((key) => ({ key, id: `…${key.slice(-4)}`, calls: 0, rateLimited: 0, quotas: new Map(), disabled: false }));
   }
 
   get available() {
@@ -108,28 +112,43 @@ export class OpenAiCompatibleLlm implements Llm {
     return this.cfg.provider;
   }
 
-  private usable(k: KeyState, purpose: Purpose, now: number) {
-    if (k.disabled || now < k.cooldownUntil) return false;
-    const reserve = purpose === 'commentary' ? this.cfg.commentaryReserve : 0;
-    return k.remainingToday == null || k.remainingToday > reserve;
+  /** Models to try, in order: a "smart" request drops to the fast model when the smart one has run out. */
+  private models(model: 'fast' | 'smart' = 'fast') {
+    return model === 'smart' ? [...new Set([this.cfg.modelSmart, this.cfg.modelFast])] : [this.cfg.modelFast];
   }
 
-  /** Next usable key, round-robin, skipping keys already tried for this request. */
-  private pick(purpose: Purpose, tried: Set<KeyState>): KeyState | null {
+  private quota(k: KeyState, model: string): Quota {
+    let q = k.quotas.get(model);
+    if (!q) k.quotas.set(model, (q = { remainingToday: null, cooldownUntil: 0 }));
+    return q;
+  }
+
+  private usable(k: KeyState, model: string, purpose: Purpose, now: number) {
+    const q = this.quota(k, model);
+    if (k.disabled || now < q.cooldownUntil) return false;
+    const reserve = purpose === 'commentary' ? this.cfg.commentaryReserve : 0;
+    return q.remainingToday == null || q.remainingToday > reserve;
+  }
+
+  /** Next usable key (round-robin) for the first model that has one, skipping pairs this request already tried. */
+  private pick(purpose: Purpose, models: string[], tried: Set<Quota>): { k: KeyState; q: Quota; model: string } | null {
     const now = Date.now();
-    for (let i = 0; i < this.keys.length; i++) {
-      const k = this.keys[(this.cursor + i) % this.keys.length]!;
-      if (!tried.has(k) && this.usable(k, purpose, now)) {
-        this.cursor = (this.cursor + i + 1) % this.keys.length;
-        return k;
+    for (const model of models) {
+      for (let i = 0; i < this.keys.length; i++) {
+        const k = this.keys[(this.cursor + i) % this.keys.length]!;
+        const q = this.quota(k, model);
+        if (!tried.has(q) && this.usable(k, model, purpose, now)) {
+          this.cursor = (this.cursor + i + 1) % this.keys.length;
+          return { k, q, model };
+        }
       }
     }
     return null;
   }
 
-  canSpend(purpose: Purpose) {
+  canSpend(purpose: Purpose, model?: 'fast' | 'smart') {
     const now = Date.now();
-    return this.available && now >= this.openUntil && this.keys.some((k) => this.usable(k, purpose, now));
+    return this.available && now >= this.openUntil && this.models(model).some((m) => this.keys.some((k) => this.usable(k, m, purpose, now)));
   }
 
   stats() {
@@ -143,15 +162,15 @@ export class OpenAiCompatibleLlm implements Llm {
         id: k.id,
         calls: k.calls,
         rateLimited: k.rateLimited,
-        remainingToday: k.remainingToday,
-        coolingForSec: Math.max(0, Math.round((k.cooldownUntil - now) / 1000)),
         disabled: k.disabled,
+        models: Object.fromEntries(
+          [...k.quotas].map(([model, q]) => [model, { remainingToday: q.remainingToday, coolingForSec: Math.max(0, Math.round((q.cooldownUntil - now) / 1000)) }]),
+        ),
       })),
     };
   }
 
-  private body(o: ChatOptions) {
-    const model = o.model === 'smart' ? this.cfg.modelSmart : this.cfg.modelFast;
+  private body(o: ChatOptions, model: string) {
     const reasoning = /gpt-oss/i.test(model);
     return JSON.stringify({
       model,
@@ -174,11 +193,12 @@ export class OpenAiCompatibleLlm implements Llm {
       this.rateLimited++;
       throw new LlmUnavailable('local rate budget exhausted');
     }
-    const tried = new Set<KeyState>();
+    const tried = new Set<Quota>();
     for (;;) {
-      const k = this.pick(o.purpose, tried);
-      if (!k) throw new LlmUnavailable(o.purpose === 'commentary' ? 'commentary budget reserved or all keys cooling down' : 'all keys rate limited');
-      tried.add(k);
+      const next = this.pick(o.purpose, this.models(o.model), tried);
+      if (!next) throw new LlmUnavailable(o.purpose === 'commentary' ? 'commentary budget reserved or all keys cooling down' : 'all keys rate limited');
+      const { k, q, model } = next;
+      tried.add(q);
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), o.timeoutMs ?? this.cfg.timeoutMs);
       this.calls++;
@@ -188,20 +208,20 @@ export class OpenAiCompatibleLlm implements Llm {
           method: 'POST',
           signal: ctrl.signal,
           headers: { 'content-type': 'application/json', authorization: `Bearer ${k.key}` },
-          body: this.body(o),
+          body: this.body(o, model),
         });
         const remaining = res.headers.get('x-ratelimit-remaining-requests');
-        if (remaining != null && remaining !== '' && !Number.isNaN(Number(remaining))) k.remainingToday = Number(remaining);
-        if (k.remainingToday === 0) {
-          k.cooldownUntil = Date.now() + (parseDuration(res.headers.get('x-ratelimit-reset-requests')) ?? 3_600_000);
+        if (remaining != null && remaining !== '' && !Number.isNaN(Number(remaining))) q.remainingToday = Number(remaining);
+        if (q.remainingToday === 0) {
+          q.cooldownUntil = Date.now() + (parseDuration(res.headers.get('x-ratelimit-reset-requests')) ?? 3_600_000);
         }
         if (res.status === 429) {
           this.rateLimited++;
           k.rateLimited++;
           const wait = parseDuration(res.headers.get('retry-after')) ?? parseDuration(res.headers.get('x-ratelimit-reset-requests')) ?? 30_000;
-          k.cooldownUntil = Date.now() + Math.min(wait, 6 * 3_600_000);
-          log.warn(`[llm] key ${k.id} rate limited, cooling ${Math.round(wait / 1000)}s; rotating`);
-          continue; // same request, next key
+          q.cooldownUntil = Date.now() + Math.min(wait, 6 * 3_600_000);
+          log.warn(`[llm] ${model} on key ${k.id} rate limited, cooling ${Math.round(wait / 1000)}s; rotating`);
+          continue; // same request, next key (then the next model)
         }
         if (res.status === 401 || res.status === 403) {
           k.disabled = true;

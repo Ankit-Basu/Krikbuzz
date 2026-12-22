@@ -79,11 +79,11 @@ export async function summariseInnings(llm: Llm, f: MatchFacts, inningsNo: numbe
   const inn = f.innings.find((i) => i.innings === inningsNo)!;
   const base = deterministicSummary(f, inn);
   const out: InningsSummary = { matchId, game: f.match.game, innings: inningsNo, ...base, source: 'template' };
-  if (!llm.canSpend('interactive')) return out;
+  if (!llm.canSpend('commentary', 'smart')) return out;
   try {
     const facts = { batted: inn.battingTeam, bowled: inn.bowlingTeam, firstInnings: inn.innings === 1, innings: inn, result: f.match.result, highlights: base.highlights };
     const raw = await llm.chat({
-      purpose: 'interactive',
+      purpose: 'commentary', // leaves the reserved requests for Ask
       model: 'smart',
       system: SYSTEM,
       user: JSON.stringify(facts),

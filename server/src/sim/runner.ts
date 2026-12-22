@@ -1,7 +1,7 @@
 import type { Ball } from '../../../shared/cricket.js';
 import { aiCommentary, aiCommentaryBatch, templateCommentary } from '../ai/commentary.js';
 import { buildFacts } from '../ai/facts.js';
-import type { Llm } from '../ai/llm.js';
+import { NoLlm, type Llm } from '../ai/llm.js';
 import { summariseInnings } from '../ai/summary.js';
 import type { Bus, ControlMessage } from '../bus/index.js';
 import type { LeaderElector, Presence } from '../infra/coordination.js';
@@ -50,6 +50,8 @@ export class MatchRunner {
   private rng: Rng;
   private title = '';
   private overBuffer: Ball[] = [];
+  /** Last ball of an innings whose summary was computed without AI because nobody was there to read it. */
+  private plainSummary: Ball | null = null;
 
   constructor(
     readonly matchId: string,
@@ -180,10 +182,18 @@ export class MatchRunner {
           }
         }
         await this.summarise(ball);
+      } else if (overDone && this.plainSummary?.game === ball.game && (await this.worthAi('smart'))) {
+        await this.summarise(this.plainSummary); // someone has arrived since: write it properly now
       }
     } catch (e) {
       log.error('[sim] post-ball processing failed', e);
     }
+  }
+
+  /** The match never stops, so AI requests are only spent while someone is watching (and within quota). */
+  private async worthAi(model: 'fast' | 'smart' = 'fast') {
+    const { llm, presence } = this.deps;
+    return llm.available && llm.canSpend('commentary', model) && (await presence.total(this.matchId).catch(() => 0)) > 0;
   }
 
   /**
@@ -191,10 +201,9 @@ export class MatchRunner {
    * while someone is watching: per ball ("ball" mode) or one call per finished over ("over" mode).
    */
   private async commentate(ball: Ball) {
-    const { llm, presence, commentaryMode } = this.deps;
-    const watching = async () => llm.available && llm.canSpend('commentary') && (await presence.total(this.matchId).catch(() => 0)) > 0;
+    const { llm, commentaryMode } = this.deps;
 
-    if (commentaryMode === 'ball' && (await watching())) {
+    if (commentaryMode === 'ball' && (await this.worthAi())) {
       try {
         const text = await aiCommentary(llm, ball);
         if (text) return this.publishCommentary(ball.seq, text, 'ai');
@@ -211,7 +220,7 @@ export class MatchRunner {
     if (!ball.events.includes('OVER_END') && !ball.events.includes('INNINGS_END')) return;
     const over = this.overBuffer;
     this.overBuffer = [];
-    if (!(await watching())) return;
+    if (!(await this.worthAi())) return;
     try {
       const lines = await aiCommentaryBatch(llm, over);
       for (const [seq, text] of lines) await this.publishCommentary(seq, text, 'ai');
@@ -234,7 +243,9 @@ export class MatchRunner {
     const g = await store.getGame(this.matchId, ball.game);
     if (!g) return;
     const { facts } = buildFacts(this.title, store.gameMeta(g), await store.gameBalls(this.matchId, ball.game));
-    const summary = await summariseInnings(llm, facts, ball.innings, this.matchId);
+    const useAi = await this.worthAi('smart');
+    this.plainSummary = useAi ? null : ball;
+    const summary = await summariseInnings(useAi ? llm : new NoLlm(), facts, ball.innings, this.matchId);
     await store.saveSummary(summary);
     await bus.publish(this.matchId, JSON.stringify({ type: 'innings_summary', summary }));
   }

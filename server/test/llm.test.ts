@@ -8,10 +8,11 @@ import { GameEngine } from '../src/sim/engine.js';
 import { createRng } from '../src/sim/rng.js';
 import { fixtureFor } from '../src/sim/teams.js';
 
-/** Mock OpenAI-compatible provider: behaviour per API key, records which key served each call. */
+/** Mock OpenAI-compatible provider: behaviour per API key (or "key|model"), records which key served each call. */
 type Behaviour = { status: number; remaining?: number; reply?: string; headers?: Record<string, string> };
 let behaviour: Record<string, Behaviour> = {};
 const served: string[] = [];
+const servedModels: string[] = [];
 let server: http.Server;
 let baseUrl = '';
 
@@ -19,9 +20,12 @@ beforeAll(async () => {
   server = http.createServer((req, res) => {
     const key = (req.headers.authorization ?? '').replace('Bearer ', '');
     served.push(key);
-    req.resume();
+    let raw = '';
+    req.on('data', (c) => (raw += c));
     req.on('end', () => {
-      const b = behaviour[key] ?? { status: 200 };
+      const { model } = JSON.parse(raw) as { model: string };
+      servedModels.push(model);
+      const b = behaviour[`${key}|${model}`] ?? behaviour[key] ?? { status: 200 };
       const headers: Record<string, string> = { 'content-type': 'application/json', ...(b.headers ?? {}) };
       if (b.remaining != null) {
         headers['x-ratelimit-remaining-requests'] = String(b.remaining);
@@ -38,6 +42,7 @@ afterAll(() => new Promise<void>((r) => server.close(() => r())));
 beforeEach(() => {
   behaviour = {};
   served.length = 0;
+  servedModels.length = 0;
 });
 
 const llm = (keys: string[], reserve = 0) =>
@@ -75,7 +80,7 @@ describe('LLM key rotation', () => {
     expect(served).toEqual(['k2', 'k2']); // k1 is cooling down
     const k1 = l.stats().keys!.find((k) => k.id === '…k1')!;
     expect(k1.rateLimited).toBe(1);
-    expect(k1.coolingForSec).toBeGreaterThan(50);
+    expect(k1.models['fast-model']!.coolingForSec).toBeGreaterThan(50);
   });
 
   it('disables a rejected key (401) and keeps working on the others', async () => {
@@ -101,6 +106,20 @@ describe('LLM key rotation', () => {
     expect(l.canSpend('interactive')).toBe(true);
     await expect(ask(l, 'commentary')).rejects.toBeInstanceOf(LlmUnavailable);
     expect(await ask(l, 'interactive')).toBe('ok');
+  });
+
+  it('limits are per model: when the smart model runs out, Ask uses the fast one', async () => {
+    const out = { status: 429, headers: { 'retry-after': '864' } };
+    behaviour = { 'k1|smart-model': out, 'k2|smart-model': out, 'k1|fast-model': { status: 200, reply: 'from fast' }, 'k2|fast-model': { status: 200, reply: 'from fast' } };
+    const l = llm(['k1', 'k2']);
+    const smart = () => l.chat({ purpose: 'interactive', model: 'smart', system: 's', user: 'u' });
+    expect(await smart()).toBe('from fast');
+    expect(servedModels).toEqual(['smart-model', 'smart-model', 'fast-model']);
+    servedModels.length = 0;
+    expect(await smart()).toBe('from fast');
+    expect(servedModels).toEqual(['fast-model']); // doesn't ask the exhausted model again
+    expect(l.canSpend('interactive', 'smart')).toBe(true);
+    expect(l.canSpend('commentary')).toBe(true);
   });
 
   it('parses provider reset durations', () => {

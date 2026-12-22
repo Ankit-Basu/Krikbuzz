@@ -71,7 +71,7 @@ With Docker: `docker compose up --build` starts **2 app instances + Redis + Post
 | `JWT_SECRET` | dev value | **Required in production** |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `admin@krikbuzz.live` / dev `admin12345` | Seeded admin account |
 | `DEMO_FAN_EMAIL` / `DEMO_FAN_PASSWORD` | `fan@krikbuzz.live` / dev `fanpass123` | Optional shared fan login |
-| `LLM_PROVIDER` / `LLM_API_KEYS` | `groq` / – | Any OpenAI-compatible provider (`groq`, `gemini`, `openrouter`, `openai`, `custom` + `LLM_BASE_URL`). Several comma-separated keys are **rotated** (round-robin, failover on 429/401, per-key daily quota read from the rate-limit headers). No key → deterministic, grounded fallbacks |
+| `LLM_PROVIDER` / `LLM_API_KEYS` | `groq` / – | Any OpenAI-compatible provider (`groq`, `gemini`, `openrouter`, `openai`, `custom` + `LLM_BASE_URL`). Several comma-separated keys are **rotated** (round-robin, failover on 429/401, daily quota read per key and model from the rate-limit headers). Groq counts limits per organisation, so keys from one account share a quota. No key → deterministic, grounded fallbacks |
 | `LLM_COMMENTARY_MODE` | `over` | `over`: instant template line per ball, then one AI call per over rewrites all its lines (6× fewer requests) · `ball` · `off` |
 | `LLM_COMMENTARY_RESERVE` | `30` | Daily requests per key that commentary may not use (kept for Ask, moderation, summaries) |
 | `RETAIN_GAMES` | `12` | Keep the balls of the last N games of the looping match (free-tier storage) |
@@ -105,7 +105,7 @@ Extras: `GET /api/matches/:id` (snapshot), `/scorecard`, `/summaries`, `/predict
 ## Tests
 
 ```bash
-npm test                                  # 56 tests: engine, AI guardrails, key rotation, contract, WebSocket
+npm test                                  # 63 tests: engine, AI guardrails, key rotation, contract, WebSocket
 npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 ```
 
@@ -134,7 +134,7 @@ Step-by-step in **[DEPLOY.md](./DEPLOY.md)**: Supabase Postgres (always-on; Neon
 | Scaffolding and implementation | **Claude Code (Claude Opus 5.5 and 5.6)** | Pair-built the server, simulator, WebSocket hub, AI layer and React client from the brief; every module is covered by the tests above, and the UI was checked in a browser at desktop and 375 px widths |
 | Bugs caught during verification | Claude Code + manual testing | Moderation bypass via run-together words; empty `.env` values resetting `JWT_SECRET` on each boot; an effect returning a Promise (`scrollIntoView` in new Chromium) blanking the page; mobile header overflow; `ws` listed as a dev dependency |
 | Chart colours | Claude Code dataviz validator | Manhattan bar colour `#82ad22` validated for lightness band and contrast on the dark surface |
-| In-product commentary, Ask, moderation, summaries | **Groq** `openai/gpt-oss-20b` (commentary, moderation) and `openai/gpt-oss-120b` (Ask, summaries), reasoning effort low, keys rotated | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies and a mock provider to prove invented numbers are rejected and 429s fail over to the next key. Verified live: per-over commentary, long-tail Ask, LLM moderation blocking regional hate the rules missed |
+| In-product commentary, Ask, moderation, summaries | **Groq** `openai/gpt-oss-20b` (commentary, moderation) and `openai/gpt-oss-120b` (Ask, summaries), reasoning effort low, keys rotated | Wrapped in the numbers-must-exist guardrail with deterministic fallbacks; unit tests use fake LLM replies and a mock provider to prove invented numbers are rejected and 429s fail over to the next key, then to the other model. Verified live: per-over commentary, long-tail Ask, LLM moderation blocking regional hate the rules missed |
 | UI building blocks | shadcn/ui, tweakcn (Graphite theme), ReactBits | shadcn/ui installed via its registry CLI and themed. ReactBits components read first, then rewritten as small versions that keep the idea and drop what this app doesn't need (see Design) |
 | Finding UI lag | Claude Code + Chrome tracing | Traced the match page at 4x CPU slowdown, fixed what the trace showed, and compared the old and new builds on the same seeded match (numbers under Design) |
 
