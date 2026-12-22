@@ -55,6 +55,12 @@ function llmConfig() {
   };
 }
 
+/** "https://app-*.example.com" allows every host that fits; `*` never crosses a dot, so the domain stays fixed. */
+export function originPattern(origin: string): string | RegExp {
+  if (!origin.includes('*')) return origin;
+  return new RegExp(`^${origin.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[a-z0-9-]*')}$`);
+}
+
 export function loadConfig(overrides: Partial<Config> = {}): Config {
   const production = env.NODE_ENV === 'production';
   const jwtSecret = env.JWT_SECRET ?? (production ? '' : 'dev-only-insecure-secret-change-me');
@@ -71,7 +77,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     adminPassword: env.ADMIN_PASSWORD ?? (production ? '' : 'admin12345'),
     demoFanEmail: (env.DEMO_FAN_EMAIL ?? 'fan@krikbuzz.live').toLowerCase(),
     demoFanPassword: env.DEMO_FAN_PASSWORD ?? (production ? '' : 'fanpass123'),
-    corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean).map(originPattern),
     simulatorEnabled: bool(env.SIMULATOR_ENABLED, true),
     demoMatchId: env.DEMO_MATCH_ID ?? 'demo',
     ballIntervalMs: Math.min(3000, Math.max(300, num(env.BALL_INTERVAL_MS, 2500))),
@@ -96,7 +102,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     webDist: env.WEB_DIST ?? '',
     maxClientsPerInstance: num(env.MAX_WS_CLIENTS, 20_000),
     ringSize: num(env.RING_SIZE, 2000),
-    retainGames: num(env.RETAIN_GAMES, 12),
+    retainGames: num(env.RETAIN_GAMES, 4),
     logLevel: (env.LOG_LEVEL as Config['logLevel']) ?? 'info',
   };
   if (production && !env.JWT_SECRET) {
@@ -118,7 +124,7 @@ export interface Config {
   adminPassword: string;
   demoFanEmail: string;
   demoFanPassword: string;
-  corsOrigins: string[];
+  corsOrigins: (string | RegExp)[];
   simulatorEnabled: boolean;
   demoMatchId: string;
   ballIntervalMs: number;

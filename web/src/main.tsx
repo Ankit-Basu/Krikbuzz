@@ -23,7 +23,7 @@ window.addEventListener('vite:preloadError', (e) => {
   window.location.reload()
 })
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false /* api() already tries again */, refetchOnWindowFocus: false } } })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

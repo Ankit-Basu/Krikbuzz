@@ -50,7 +50,7 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
     setQ('')
     setBusy(true)
     try {
-      const a = await api<AskResponse>(`/matches/${matchId}/ask`, { body: { question: text } })
+      const a = await api<AskResponse>(`/matches/${matchId}/ask`, { body: { question: text }, patient: true })
       setTurns((t) => t.map((x) => (x.id === id ? { ...x, a } : x)))
       if (voice) speak(a.answer)
     } catch (e) {
@@ -120,7 +120,7 @@ export function AskPanel({ matchId, className }: { matchId: string; className?: 
                         <p className="text-sm text-wicket" role="alert">
                           {t.error}{' '}
                           <button type="button" className="underline" onClick={() => void ask(t.q)}>
-                            Retry
+                            Ask again
                           </button>
                         </p>
                       ) : !t.a ? (

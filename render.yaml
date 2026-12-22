@@ -15,8 +15,8 @@ services:
         sync: false
       - key: PG_POOL_MAX
         value: "5"
-      - key: RETAIN_GAMES
-        value: "12"
+      - key: RETAIN_GAMES # a full replay is sent to every new client, and the free plan includes 5 GB out a month
+        value: "4"
       - key: JWT_SECRET
         generateValue: true
       - key: ADMIN_EMAIL
@@ -32,7 +32,7 @@ services:
       - key: LLM_COMMENTARY_MODE
         value: over
       - key: CORS_ORIGINS # the copy of the web app on Vercel, which calls this API from another origin
-        value: https://krikbuzz-live-tau.vercel.app
+        value: https://krikbuzz-live-ab.vercel.app,https://krikbuzz-live-tau.vercel.app,https://krikbuzz-live*-projects.vercel.app
       - key: BALL_INTERVAL_MS
         value: "2500"
       - key: REDIS_URL # optional: only needed to run 2+ instances (G1)

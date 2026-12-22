@@ -24,12 +24,33 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+/** Waits between attempts. Together they outlast the few seconds a new release takes to come up. */
+const RETRY_AFTER_MS = [400, 1200, 2500, 4000]
+
+/** fetch, but a dropped connection or a gateway page (502-504 that isn't ours) is tried again before giving up. */
+async function patientFetch(url: string, init: RequestInit): Promise<Response> {
+  for (const wait of [...RETRY_AFTER_MS, null]) {
+    try {
+      const res = await fetch(url, init)
+      const ours = res.headers.get('content-type')?.includes('json')
+      if (res.status < 502 || ours || wait === null) return res
+    } catch (e) {
+      if (wait === null || init.signal?.aborted || !navigator.onLine) throw e
+    }
+    await new Promise((r) => setTimeout(r, wait))
+  }
+  throw new Error('unreachable')
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal; patient?: boolean } = {}): Promise<T> {
   const token = useAuth.getState().token
   let res: Response
   try {
-    res = await fetch(`${API_ORIGIN}/api${path}`, {
-      method: init.method ?? (init.body ? 'POST' : 'GET'),
+    const method = init.method ?? (init.body ? 'POST' : 'GET')
+    // reads are safe to repeat; a write only when the caller says so
+    const send = (init.patient ?? method === 'GET') ? patientFetch : fetch
+    res = await send(`${API_ORIGIN}/api${path}`, {
+      method,
       headers: {
         ...(init.body ? { 'content-type': 'application/json' } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -38,7 +59,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       signal: init.signal,
     })
   } catch {
-    throw new ApiError(0, 'NETWORK', navigator.onLine ? 'Could not reach the server. Retrying might help.' : 'You are offline.')
+    throw new ApiError(0, 'NETWORK', navigator.onLine ? 'Could not reach the server.' : 'You are offline.')
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok) {

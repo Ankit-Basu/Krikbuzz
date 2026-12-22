@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bucketFor, pointsFor, type Ball, type Bucket } from '../../shared/cricket.js';
 import { eventually, startTestApp, type TestApp } from './helpers.js';
+import { originPattern } from '../src/config.js';
 
 /** Contract tests: exactly the endpoints and shapes the evaluation uses. */
 let t: TestApp;
@@ -9,6 +10,16 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await t.close();
+});
+
+describe('allowed web origins', () => {
+  it('a * stands for part of one host name, never for another domain', () => {
+    const p = originPattern('https://krikbuzz-live*-team.vercel.app') as RegExp;
+    for (const ok of ['https://krikbuzz-live-team.vercel.app', 'https://krikbuzz-live-git-main-team.vercel.app']) expect(p.test(ok)).toBe(true);
+    for (const no of ['https://krikbuzz-live-other.vercel.app', 'https://krikbuzz-live.evil.com/-team.vercel.app', 'https://krikbuzz-live-team.vercel.app.evil.com', 'http://krikbuzz-live-team.vercel.app'])
+      expect(p.test(no)).toBe(false);
+    expect(originPattern('https://a.example')).toBe('https://a.example');
+  });
 });
 
 describe('health + auth (M1)', () => {
