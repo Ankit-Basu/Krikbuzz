@@ -67,6 +67,7 @@ export class Hub {
   private wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024, perMessageDeflate: false });
   private rooms = new Map<string, Set<Client>>();
   private rings = new Map<string, BallRing>();
+  private pauses = new Map<string, { until: number; json: string }>(); // announced once, so late joiners need it repeated
   private timers: NodeJS.Timeout[] = [];
   readonly stats = { connections: 0, sent: 0, dropped: 0, replayed: 0 };
 
@@ -164,6 +165,8 @@ export class Hub {
 
     const latestSeq = Math.max(this.ring(matchId).lastSeq, await this.store.latestSeq(matchId).catch(() => 0));
     this.send(client, JSON.stringify({ type: 'hello', matchId, latestSeq, since, instance: this.opts.instanceId, serverTime: Date.now() }));
+    const pause = this.pauses.get(matchId);
+    if (pause && pause.until > Date.now()) this.send(client, pause.json);
     if (since == null) {
       client.lastSentSeq = broadcastSeqAtJoin || latestSeq; // live only: no history, but nothing broadcast after joining is lost
     } else {
@@ -222,6 +225,9 @@ export class Hub {
     } else if (json.startsWith('{"type":"commentary"')) {
       const c = JSON.parse(json) as { seq: number; text: string; source: Ball['commentarySource'] };
       this.ring(matchId).setCommentary(c.seq, c.text, c.source);
+    } else if (json.startsWith('{"type":"sim_status"')) {
+      const { pausedUntil } = JSON.parse(json) as { pausedUntil: number | null };
+      this.pauses.set(matchId, { until: pausedUntil ?? 0, json });
     }
     const room = this.rooms.get(matchId);
     if (!room) return;

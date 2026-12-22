@@ -93,6 +93,20 @@ describe('WebSocket hub (M3)', () => {
     ws.close();
   });
 
+  it('tells someone who joins during a pause that the match is paused', async () => {
+    const statusOnJoin = async () => {
+      const latest = await t.sys.store.latestSeq('demo');
+      const { msgs, ws } = await collect(`${t.wsUrl}?matchId=demo&since=${latest}`, (m) => m.some((x) => x.type === 'replay_done'));
+      ws.close();
+      return msgs.find((m) => m.type === 'sim_status');
+    };
+    const runner = t.sys.simulator.runners.get('demo')!;
+    await runner.control({ action: 'pause', durationSec: 60 });
+    expect(await statusOnJoin()).toMatchObject({ paused: true, pausedUntil: expect.any(Number) });
+    await runner.control({ action: 'resume' });
+    expect(await statusOnJoin()).toBeUndefined();
+  });
+
   it('rejects unknown matches and bad since values', async () => {
     const status = (url: string) =>
       new Promise<number>((resolve) => {
