@@ -79,13 +79,17 @@ Then open `/match/demo` in an **incognito window** and log in as the admin.
 New + → **Web Service** → the repo → Language **Docker** → Region **Singapore** → Instance type **Free** → Advanced: Health Check Path `/api/health` → add the environment variables from the table above plus `NODE_ENV=production`, `JWT_SECRET=<long random string>`, `LLM_PROVIDER=groq`, `PG_POOL_MAX=5`.
 </details>
 
-## 3. Vercel (optional; not needed)
+## 3. Vercel (optional copy of the web app)
 
-The Render URL already serves the whole app (web, API and WebSocket on one origin), and that's the link to submit. Vercel can't host the WebSocket server, so if you want a `vercel.app` address it can only host the **web app**, talking to Render:
+The Render URL already serves the whole app (web, API and WebSocket on one origin), and that's the link to submit. There is also a copy of the **web app** at **https://krikbuzz-live-tau.vercel.app**, which talks to the same Render API and WebSocket, so both show the same match.
+
+Don't submit the Vercel link: `/ws` doesn't work on it. Vercel's rewrites pass plain requests on to Render but drop the WebSocket upgrade (tested 22 Dec 2026: 404 instead of 101), so the page opens its socket straight to Render and a client pointed at `wss://…vercel.app/ws` can't connect.
+
+To set it up again:
 
 1. **vercel.com** → *Add New → Project* → import `Ankit-Basu/Krikbuzz`. Leave Framework as **Other**; `vercel.json` sets the build and the Render address the app talks to. If your Render address differs, change it in `vercel.json` (two places).
 2. **Deploy**.
-3. On Render, set `CORS_ORIGINS = https://<your-project>.vercel.app` and redeploy.
+3. Put the address Vercel gives you in `CORS_ORIGINS` in `render.yaml` and push. Every push to `main` then redeploys both.
 
 ## 4. UptimeRobot (optional, 2 min)
 

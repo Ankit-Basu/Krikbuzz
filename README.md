@@ -75,7 +75,7 @@ With Docker: `docker compose up --build` starts **2 app instances + Redis + Post
 | `LLM_COMMENTARY_MODE` | `over` | `over`: instant template line per ball, then one AI call per over rewrites all its lines (6× fewer requests) · `ball` · `off` |
 | `LLM_COMMENTARY_RESERVE` | `30` | Daily requests per key that commentary may not use (kept for Ask, moderation, summaries) |
 | `RETAIN_GAMES` | `12` | Keep the balls of the last N games of the looping match (free-tier storage) |
-| `VITE_API_ORIGIN` / `CORS_ORIGINS` | – | Only if the web app is hosted separately (e.g. Vercel) |
+| `VITE_API_ORIGIN` / `CORS_ORIGINS` | – | For the copy of the web app on Vercel; set in `vercel.json` and `render.yaml` |
 | `BALL_INTERVAL_MS` | `2500` | Simulator cadence (clamped 300–3000) |
 | `CHAT_RATE_MAX` / `CHAT_RATE_WINDOW_MS` | `5` / `10000` | Chat rate limit |
 | `VAPID_*` | generated | Web Push keys (auto-generated and stored in the DB if empty) |
