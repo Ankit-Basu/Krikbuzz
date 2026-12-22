@@ -3,7 +3,7 @@ import { ArrowRight, BellRing, Bot, MessageCircle, RefreshCcw, ShieldCheck, Targ
 import { Link } from 'react-router'
 import CountUp from '@/components/bits/CountUp'
 import SplitFlap from '@/components/bits/SplitFlap'
-import { BallStop, Ground } from '@/components/Ground'
+import { BallStop, Outfield } from '@/components/Outfield'
 import { Header } from '@/components/layout/Header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -31,15 +31,9 @@ function useLiveMatch() {
 }
 const NO_BALLS: Ball[] = []
 
-function LiveGround() {
+function LiveOutfield() {
   const { balls } = useLiveMatch()
-  // on phones the pitch sits beside the headline; on wide screens, between the headline and the score card
-  return (
-    <Ground
-      balls={balls}
-      className="absolute top-28 left-[84%] -z-10 w-[60rem] max-w-none -translate-1/2 sm:top-56 sm:w-[190vw] lg:top-1/2 lg:left-1/2 lg:w-[94rem]"
-    />
-  )
+  return <Outfield balls={balls} />
 }
 
 function LiveMatchCard() {
@@ -153,11 +147,11 @@ const FEATURES = [
 
 export function HomePage() {
   return (
-    <>
+    <div className="on-grass relative isolate">
       <Header />
+      <LiveOutfield />
       <main id="main">
-        <section className="relative isolate overflow-hidden">
-          <LiveGround />
+        <section className="overflow-hidden">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-3 pt-10 pb-16 sm:px-5 sm:pt-14 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-20 lg:pb-24">
             <div>
               <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
@@ -216,6 +210,6 @@ export function HomePage() {
           Source on GitHub
         </a>
       </footer>
-    </>
+    </div>
   )
 }
