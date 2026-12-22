@@ -6,6 +6,7 @@ import { buildFacts } from '../src/ai/facts.js';
 import { checkGrounded, extractNumbers, factNumbers } from '../src/ai/guardrails.js';
 import type { Llm } from '../src/ai/llm.js';
 import { ruleModerate } from '../src/ai/moderation.js';
+import { deterministicSummary, rolesRight, summariseInnings } from '../src/ai/summary.js';
 import { GameEngine } from '../src/sim/engine.js';
 import { createRng } from '../src/sim/rng.js';
 import { fixtureFor } from '../src/sim/teams.js';
@@ -119,6 +120,32 @@ describe('commentary', () => {
     const bowler = b.bowler.split(' ').slice(1).join(' ');
     expect(validateCommentary(`Tidy from ${bowler} \u2014 nothing doing there.`, b)).toBe(`Tidy from ${bowler}, nothing doing there.`);
     expect(validateCommentary(`Incredible stuff from ${bowler}.`, b)).toBeNull();
+  });
+});
+
+describe('innings summary', () => {
+  const inn = { innings: 1, bowlingTeam: 'Chennai Cyclones' };
+  it('rejects a summary that mixes up who batted and who bowled', () => {
+    // the first two are from a real model reply: every number in it was right
+    expect(rolesRight("Andre Lewis' unbeaten 29 anchoring the chase.", inn)).toBe(false);
+    expect(rolesRight("Ashwin Pillai's 1/7 helped restrict Chennai Cyclones.", inn)).toBe(false);
+    expect(rolesRight('Chennai Cyclones posted 142/6.', inn)).toBe(false);
+    expect(rolesRight('Chennai Cyclones were restricted to 142/6.', inn)).toBe(false);
+    expect(rolesRight('Ashwin Pillai took 1/7 as Chennai Cyclones held Kolkata Comets to 142/6.', inn)).toBe(true);
+    expect(rolesRight('Chennai Cyclones chased it down with 9 balls left.', { innings: 2, bowlingTeam: 'Kolkata Comets' })).toBe(true);
+  });
+  it('falls back to the computed summary when the model gets it wrong', async () => {
+    const { facts } = midGame(240);
+    const first = facts.innings[0]!;
+    const s = await summariseInnings(fakeLlm(JSON.stringify({ summary: `${first.battingTeam} made ${first.runs} in the chase.` })), facts, 1, 'demo');
+    expect(s.source).toBe('template');
+    expect(s.summary).toContain(`${first.battingTeam} finished on ${first.runs}`);
+  });
+  it('never mentions a boundary count of zero', () => {
+    const { facts } = midGame(240);
+    const batting = facts.innings[0]!.batting.map((b) => ({ ...b, sixes: 0 }));
+    const text = JSON.stringify(deterministicSummary(facts, { ...facts.innings[0]!, batting }).highlights);
+    expect(text).not.toMatch(/\b0 (six|four)/);
   });
 });
 
