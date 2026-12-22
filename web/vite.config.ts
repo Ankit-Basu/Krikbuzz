@@ -10,6 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false, // registered in main.tsx
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Krikbuzz Live',
@@ -31,8 +32,9 @@ export default defineConfig({
       workbox: {
         // app shell offline; API snapshots network-first so the last scorecard survives a dead network
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/ws/],
+        // pages are handled in push-sw.js (network first), so Workbox must not answer them from its cache
+        navigateFallback: null,
+        directoryIndex: '',
         importScripts: ['/push-sw.js'],
         runtimeCaching: [
           {

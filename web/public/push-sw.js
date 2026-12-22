@@ -27,3 +27,19 @@ self.addEventListener('notificationclick', (event) => {
     }),
   )
 })
+
+// Pages come from the network first, so a new release shows on the next visit instead of the one after.
+// If the network is down, slow (3 s) or the server is mid-deploy (5xx), use the saved page; it lives in the
+// same cache as the scripts and styles it needs, so the two always match.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url)
+  if (event.request.mode !== 'navigate' || url.pathname.startsWith('/api/')) return
+  event.respondWith(page(event.request))
+})
+
+async function page(request) {
+  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), 3000))
+  const fresh = await Promise.race([fetch(request), timeout]).catch(() => null)
+  if (fresh && fresh.status < 500) return fresh
+  return (await caches.match('/index.html', { ignoreSearch: true })) ?? fresh ?? Response.error()
+}

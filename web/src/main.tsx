@@ -6,13 +6,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
-import { registerSW } from 'virtual:pwa-register'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import App from './App'
 
 document.documentElement.classList.add('dark')
-registerSW({ immediate: true })
+// No reload when a new worker takes over: pages already come fresh from the network (see public/push-sw.js).
+if (import.meta.env.PROD) void navigator.serviceWorker?.register('/sw.js').catch(() => {})
 
 // A tab left open across a deploy can ask for a code chunk that no longer exists: reload once to get the new build.
 window.addEventListener('vite:preloadError', (e) => {
