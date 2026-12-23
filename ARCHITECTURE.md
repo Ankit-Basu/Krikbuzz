@@ -9,20 +9,20 @@ One deployable Node service serves the API, the WebSocket hub and the built Reac
 ```mermaid
 flowchart LR
   subgraph Client["Fan's phone (React PWA)"]
-    UI[Match centre UI<br/>GSAP · Motion · ReactBits]
+    UI[Match centre UI<br/>GSAP, Motion, ReactBits]
     WSC[WebSocket client<br/>resume from last seq]
-    SW[Service worker<br/>offline scorecard · push]
+    SW[Service worker<br/>offline scorecard, push]
   end
 
   subgraph Node["Node service (×N instances)"]
-    API[Express API<br/>auth · matches · predictions · chat · ask]
-    HUB[WebSocket hub<br/>rooms · ring buffer · replay]
+    API[Express API<br/>auth, matches, predictions, chat, ask]
+    HUB[WebSocket hub<br/>rooms, ring buffer, replay]
     SIM[Ball simulator<br/>runs on the elected leader only]
-    AI[AI layer<br/>commentary · Ask · moderation · summary]
+    AI[AI layer<br/>commentary, Ask, moderation, summary]
   end
 
-  PG[(Postgres<br/>users · balls · predictions · chat)]
-  RD[(Redis<br/>pub/sub · leader lock · rate limits · presence)]
+  PG[(Postgres<br/>users, balls, predictions, chat)]
+  RD[(Redis<br/>pub/sub, leader lock, rate limits, presence)]
   LLM[[Groq / Gemini / OpenRouter<br/>OpenAI-compatible]]
 
   UI -- REST --> API

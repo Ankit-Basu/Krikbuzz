@@ -1,12 +1,14 @@
 <div align="center">
 
-# 🏏 Krikbuzz Live
+# Krikbuzz Live
 
 **Every ball. Every fan.** A real-time cricket match centre with grounded AI.
 
 Made by **Ankit Basu**
 
-**Live: [krikbuzz-live-b6if.onrender.com](https://krikbuzz-live-b6if.onrender.com)** · [Live match](https://krikbuzz-live-b6if.onrender.com/match/demo) · [Architecture](./ARCHITECTURE.md) · [Deploy guide](./DEPLOY.md)
+**Live site: [krikbuzz-live-b6if.onrender.com](https://krikbuzz-live-b6if.onrender.com)**
+
+[Watch the match](https://krikbuzz-live-b6if.onrender.com/match/demo) | [Architecture](./ARCHITECTURE.md) | [Deploy guide](./DEPLOY.md)
 
 </div>
 
@@ -74,7 +76,7 @@ With Docker: `docker compose up --build` starts **2 app instances + Redis + Post
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `admin@krikbuzz.live` / dev `admin12345` | Seeded admin account |
 | `DEMO_FAN_EMAIL` / `DEMO_FAN_PASSWORD` | `fan@krikbuzz.live` / dev `fanpass123` | Optional shared fan login |
 | `LLM_PROVIDER` / `LLM_API_KEYS` | `groq` / – | Any OpenAI-compatible provider (`groq`, `gemini`, `openrouter`, `openai`, `custom` + `LLM_BASE_URL`). Several comma-separated keys are **rotated** (round-robin, failover on 429/401, daily quota read per key and model from the rate-limit headers). Groq counts limits per organisation, so keys from one account share a quota. No key → deterministic, grounded fallbacks |
-| `LLM_COMMENTARY_MODE` | `over` | `over`: instant template line per ball, then one AI call per over rewrites all its lines (6× fewer requests) · `ball` · `off` |
+| `LLM_COMMENTARY_MODE` | `over` | `over`: instant template line per ball, then one AI call per over rewrites all its lines (6× fewer requests). `ball`: one AI call per ball. `off`: template lines only |
 | `LLM_COMMENTARY_RESERVE` | `30` | Daily requests per key that commentary may not use (kept for Ask, moderation, summaries) |
 | `RETAIN_GAMES` | `4` | Keep the balls of the last N games of the looping match (free-tier storage) |
 | `VITE_API_ORIGIN` / `CORS_ORIGINS` | – | Only if the web app is hosted on a different address than the API |
@@ -89,16 +91,16 @@ See [.env.example](./.env.example) for the full list.
 | Method & path | Auth | Response |
 |---|---|---|
 | `GET /api/health` | – | `{ "status": "ok" }` |
-| `POST /api/auth/signup` `{email,password,name}` | – | `201 { token, user }` · 409 email taken · 400 invalid |
-| `POST /api/auth/login` `{email,password}` | – | `200 { token, user }` · 401 |
+| `POST /api/auth/signup` `{email,password,name}` | – | `201 { token, user }`, 409 email taken, 400 invalid |
+| `POST /api/auth/login` `{email,password}` | – | `200 { token, user }`, 401 |
 | `GET /api/matches` | – | `{ matches: [...] }` (includes `demo`) |
 | `GET /api/matches/:id/balls?since=<seq>` | – | `{ balls: [...] }`, every ball with `seq > since`, ascending |
 | `WS /ws?matchId=<id>&since=<seq>` | – | `hello`, then missed balls (`replay: true`), `replay_done`, then live. Every ball is `{"type":"ball","seq":<int>, ...}` |
-| `POST /api/matches/:id/predictions` `{innings, over, bucket}` | Bearer | `201 { prediction }` · 409 `PREDICTION_LOCKED` / `ALREADY_PREDICTED` · 400 bad bucket |
+| `POST /api/matches/:id/predictions` `{innings, over, bucket}` | Bearer | `201 { prediction }`, 409 `PREDICTION_LOCKED` / `ALREADY_PREDICTED`, 400 bad bucket |
 | `GET /api/matches/:id/leaderboard` | – (Bearer adds `me`) | `{ leaderboard: [...], me }` |
-| `POST /api/matches/:id/chat` `{text}` | Bearer | `201 { message }` · 422 moderation · 429 rate limit |
+| `POST /api/matches/:id/chat` `{text}` | Bearer | `201 { message }`, 422 moderation, 429 rate limit |
 | `POST /api/matches/:id/ask` `{question}` | – | `{ answer, grounded, source: rules\|llm\|refusal, facts }` |
-| `POST /api/matches/:id/simulate` `{action?: ball\|pause\|resume\|speed\|new_game, count?, intervalMs?, durationSec?}` | **admin** | 200 · 401 · 403 |
+| `POST /api/matches/:id/simulate` `{action?: ball\|pause\|resume\|speed\|new_game, count?, intervalMs?, durationSec?}` | **admin** | 200, 401, 403 |
 
 Extras: `GET /api/matches/:id` (snapshot), `/scorecard`, `/summaries`, `/predictions/window`, `/predictions/me`, `GET /api/status`, `/api/push/*`.
 
@@ -107,7 +109,7 @@ Extras: `GET /api/matches/:id` (snapshot), `/scorecard`, `/summaries`, `/predict
 ## Tests
 
 ```bash
-npm test                                  # 69 tests: engine, AI guardrails, key rotation, contract, WebSocket, keep-alive
+npm test                                  # 70 tests: engine, AI guardrails, key rotation, contract, WebSocket, keep-alive
 npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 ```
 
@@ -115,8 +117,8 @@ npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 - **WebSocket tests** (`server/test/ws.test.ts`): fan-out order, reconnect replay from the ring and from the DB, and from the ring alone after old games are pruned, balls bowled *during* a replay (queued + de-duplicated), joining while the match is paused, bad input rejection.
 - **Keep-alive tests** (`server/test/keepalive.test.ts`) run the scheduling SQL against stand-ins for `pg_cron` and `pg_net`, then the command it stores.
 - **Engine tests** play full seeded games and assert cricket invariants (legal-ball overs, 6 legal balls per over, bowler quotas, no consecutive overs, totals = runs + extras, restart rebuild is identical).
-- **Load test, live** (Render free tier in Singapore, 50 clients from India, 30 s, 597 deliveries): p50 64 ms · p95 74 ms · p99 157 ms · max 302 ms, none over 1 s; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence. Latency is end to end (network included), with the client clock corrected to the server's (offset from `/api/status` `serverTime`, ±49 ms).
-- **Load test, local** (50 clients, 20 s): p50 4 ms · p95 8 ms · p99 10 ms · max 11 ms, same zero counts.
+- **Load test, live** (Render free tier in Singapore, 50 clients from India, 30 s, 597 deliveries): p50 64 ms, p95 74 ms, p99 157 ms, max 302 ms, none over 1 s; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence. Latency is end to end (network included), with the client clock corrected to the server's (offset from `/api/status` `serverTime`, ±49 ms).
+- **Load test, local** (50 clients, 20 s): p50 4 ms, p95 8 ms, p99 10 ms, max 11 ms, same zero counts.
 
 ## Deploy (Render + Supabase, free)
 
@@ -185,7 +187,7 @@ server/src/
   hub/hub.ts             WebSocket rooms, ring buffer, replay
   ai/                    llm client, guardrails, commentary, ask, moderation, summary
   services/              store (SQL), auth, predictions, chat, push
-  bus/ · infra/          local/Redis pub-sub, leader election, rate limiter, presence
+  bus/, infra/           local/Redis pub-sub, leader election, rate limiter, presence
   http/app.ts            REST routes + static web client
 server/test/             engine, AI, contract, WebSocket and keep-alive tests
 web/src/
