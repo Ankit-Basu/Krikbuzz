@@ -64,6 +64,14 @@ describe('health + auth (M1)', () => {
 });
 
 describe('matches + sequenced balls (M2)', () => {
+  it('ensureMatch keeps an existing title, renameMatch replaces it', async () => {
+    const { store } = t.sys;
+    await store.ensureMatch('retitled', 'Old title');
+    expect((await store.ensureMatch('retitled', 'New title')).title).toBe('Old title');
+    await store.renameMatch('retitled', 'New title');
+    expect((await store.getMatch('retitled'))!.title).toBe('New title');
+  });
+
   it('lists matches including the always-live demo', async () => {
     const res = await t.http.get('/api/matches');
     expect(res.status).toBe(200);

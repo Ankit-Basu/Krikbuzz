@@ -63,7 +63,9 @@ export async function bootstrap(overrides: Partial<Config> = {}, opts: { llm?: L
   const push = new PushService(db, store, config.vapid);
   await push.init().catch((e) => log.warn('[push] disabled:', (e as Error).message));
 
-  await store.ensureMatch(config.demoMatchId, 'Krikbuzz Demo League');
+  const title = 'Krikbuzz Demo League';
+  await store.ensureMatch(config.demoMatchId, title);
+  await store.renameMatch(config.demoMatchId, title);
   const simulator = new Simulator({ store, bus, llm, predictions, presence, push, commentaryMode: config.llm.commentaryMode, retainGames: config.retainGames }, leader, {
     enabled: config.simulatorEnabled,
     intervalMs: config.ballIntervalMs,

@@ -50,6 +50,11 @@ export class Store {
     return (await this.getMatch(id))!;
   }
 
+  /** ensureMatch keeps the title a match was created with, so a new one has to be written to rows that already exist. */
+  async renameMatch(id: string, title: string): Promise<void> {
+    await this.db.query(`UPDATE matches SET title = $2 WHERE id = $1 AND title <> $2`, [id, title]);
+  }
+
   async getMatch(id: string): Promise<MatchRow | null> {
     const { rows } = await this.db.query<{ id: string; title: string; status: string; current_game: number }>(
       `SELECT id, title, status, current_game FROM matches WHERE id = $1`,
