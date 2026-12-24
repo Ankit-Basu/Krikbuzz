@@ -17,7 +17,20 @@ Krikbuzz Live streams an always-live simulated T20 match (`demo`, one ball every
 <!-- Submission blurb (≤ 600 chars) -->
 > **What I built, in 3 lines.** Krikbuzz Live is a real-time cricket match centre: a simulator bowls a ball every 2.5 s, each ball is stored with a sequence number and fanned out over WebSockets (Redis pub/sub across instances) with gap-free replay on reconnect. Fans predict overs, chat (rate-limited, AI-moderated) and "Ask the match", where answers come only from stored data and every number is verified. Next: sharded chat rooms, a Redis leaderboard and real ball-by-ball feeds.
 
+| Landing page: the live match, seen from behind the stumps | Match centre |
+|---|---|
+| ![Landing page with the batter, the bowler and the live score on the big screen](./docs/landing.jpg) | ![Match centre with the scoreboard, ball by ball feed, Ask the match and predictions](./docs/match.jpg) |
+
 ---
+
+## See it in two minutes
+
+1. Open the [live match](https://krikbuzz-live-b6if.onrender.com/match/demo) in two windows. Each ball lands in both at the same moment.
+2. Switch one window's network off for ten seconds, then on. The balls it missed arrive in order, then live play carries on.
+3. **Sign in**, then **Quick guest pass**. Pick a run range for the next over: it locks when the over starts and is scored when it ends.
+4. In **Ask the match**, try "Who is the top scorer?", then "Who won the 2011 World Cup?". The first is answered from the scorecard; the second is refused, because it isn't in this match's data.
+5. Send six chat messages within ten seconds. The sixth is held back by the rate limit.
+6. Sign in as the admin (login below) and open the shield button at the top. **Bowl 6 balls** sends an over to every open window.
 
 ## Feature status
 
@@ -118,6 +131,8 @@ npm run loadtest -- --url http://localhost:8787 --clients 50 --seconds 30
 - **Keep-alive tests** (`server/test/keepalive.test.ts`) run the scheduling SQL against stand-ins for `pg_cron` and `pg_net`, then the command it stores.
 - **Engine tests** play full seeded games and assert cricket invariants (legal-ball overs, 6 legal balls per over, bowler quotas, no consecutive overs, totals = runs + extras, restart rebuild is identical).
 - **Load test, live** (Render free tier in Singapore, 50 clients from India, 30 s, 597 deliveries): p50 64 ms, p95 74 ms, p99 157 ms, max 302 ms, none over 1 s; 0 missing, 0 duplicates, 0 out-of-order; a client disconnected for 7 s resumed with a contiguous sequence. Latency is end to end (network included), with the client clock corrected to the server's (offset from `/api/status` `serverTime`, ±49 ms).
+- **Load test, live, repeated on 25 Dec 2026** (50 clients, 25 s, 497 deliveries): p50 63 ms, p95 78 ms, p99 83 ms, max 90 ms, same zero counts.
+- **Long run, live**: when that test ran, the server had been up for 39 hours without a restart or a sleep and had bowled about 56,500 balls, one every 2.50 s on average.
 - **Load test, local** (50 clients, 20 s): p50 4 ms, p95 8 ms, p99 10 ms, max 11 ms, same zero counts.
 
 ## Deploy (Render + Supabase, free)
@@ -197,6 +212,7 @@ web/src/
   components/Stadium.tsx, lib/stadium.ts, lib/ground.ts, lib/players.ts   the ground on the landing page, and the ball bowled in it
 tools/stadium/           Blender scenes for the ground and the players (only needed to change the pictures)
 scripts/                 load test, icon generator
+docs/                    screenshots used in this README
 ```
 
 ## Troubleshooting
